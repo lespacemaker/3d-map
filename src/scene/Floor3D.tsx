@@ -16,6 +16,8 @@ interface Props {
   zones: Zone[]
   /** Locaux qui affichent une étiquette */
   labelled: Set<string>
+  /** Afficher les cloisons et murs extérieurs */
+  walls: boolean
   y: number
   state: FloorState
   stacked: boolean
@@ -28,7 +30,7 @@ const SLAB = 0.35
 const FULL_FRAME: FloorGeometry = { elevation: 0, height: 3.6, footprints: [[[0.03, 0.25], [0.97, 0.25], [0.97, 0.95], [0.03, 0.95]]] }
 
 /** Un étage : dalle avec le plan, locaux colorés et cloisonnés, étiquettes. */
-export default function Floor3D({ floor, zones, labelled, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
+export default function Floor3D({ floor, zones, labelled, walls, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
   const geom = FLOOR_GEOMETRY[floor.id] ?? FULL_FRAME
   const texture = useLoader(THREE.TextureLoader, floor.planUrl)
   const [hovered, setHovered] = useState<string | null>(null)
@@ -130,8 +132,8 @@ export default function Floor3D({ floor, zones, labelled, y, state, stacked, sel
           onPointerOut={stacked ? hover(null) : undefined}
         />
       ))}
-      <mesh geometry={outerWalls} material={mats.outer} castShadow />
-      {innerWalls && <mesh geometry={innerWalls} material={mats.wall} castShadow />}
+      <mesh geometry={outerWalls} material={mats.outer} castShadow visible={walls} />
+      {innerWalls && <mesh geometry={innerWalls} material={mats.wall} castShadow visible={walls} />}
       {rooms.map((z) => (
         <mesh
           key={z.id}
@@ -158,7 +160,7 @@ export default function Floor3D({ floor, zones, labelled, y, state, stacked, sel
         </mesh>
       ))}
       {rings.map((ring, i) => (
-        <Garland key={i} ring={ring} y={1.55} spacing={1.4} size={0.13} opacity={opacity} />
+        <Garland key={i} ring={ring} y={walls ? 1.55 : 0.15} spacing={1.4} size={0.13} opacity={opacity} />
       ))}
 
       {stacked && state !== 'hidden' && (

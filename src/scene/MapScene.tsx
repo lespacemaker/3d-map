@@ -15,6 +15,7 @@ interface Props {
   floors: Floor[]
   zones: Zone[]
   labelled: Set<string>
+  walls: boolean
   view: FloorView
   selected: Zone | null
   onSelect: (z: Zone | null) => void
@@ -37,7 +38,7 @@ function floorState(f: Floor, view: FloorView, floors: Floor[]): FloorState {
   return cur && f.level < cur.level ? 'dim' : 'hidden'
 }
 
-export default function MapScene({ floors, zones, labelled, view, selected, onSelect, onView }: Props) {
+export default function MapScene({ floors, zones, labelled, walls, view, selected, onSelect, onView }: Props) {
   const byFloor = useMemo(() => {
     const m = new Map<string, Zone[]>()
     zones.forEach((z) => m.set(z.floorId, [...(m.get(z.floorId) ?? []), z]))
@@ -72,6 +73,7 @@ export default function MapScene({ floors, zones, labelled, view, selected, onSe
             floor={f}
             zones={byFloor.get(f.id) ?? []}
             labelled={labelled}
+            walls={walls}
             y={floorY(f, view)}
             state={floorState(f, view, floors)}
             stacked={view === 'all'}

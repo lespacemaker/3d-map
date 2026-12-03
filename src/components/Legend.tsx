@@ -1,6 +1,13 @@
 import { CATEGORY } from '../theme'
 
-export default function Legend({ showServices, onToggleServices }: { showServices: boolean; onToggleServices: () => void }) {
+interface Props {
+  showServices: boolean
+  onToggleServices: () => void
+  walls: boolean
+  onToggleWalls: () => void
+}
+
+export default function Legend({ showServices, onToggleServices, walls, onToggleWalls }: Props) {
   return (
     <aside className="legend">
       {(Object.keys(CATEGORY) as (keyof typeof CATEGORY)[])
@@ -12,6 +19,9 @@ export default function Legend({ showServices, onToggleServices }: { showService
         ))}
       <label className="legend-row toggle">
         <input type="checkbox" checked={showServices} onChange={onToggleServices} /> Services (WC, corridors…)
+      </label>
+      <label className="legend-row toggle-plain">
+        <input type="checkbox" checked={walls} onChange={onToggleWalls} /> Murs
       </label>
     </aside>
   )

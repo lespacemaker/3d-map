@@ -15,6 +15,7 @@ export default function App() {
   const [view, setView] = useState<FloorView>('out')
   const [selected, setSelected] = useState<Zone | null>(null)
   const [showServices, setShowServices] = useState(false)
+  const [walls, setWalls] = useState(true)
 
   useEffect(() => {
     loadMapData().then(setData)
@@ -38,7 +39,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <MapScene floors={data.floors} zones={data.zones} labelled={labelled} view={view} selected={selected} onSelect={selectZone} onView={changeView} />
+      <MapScene floors={data.floors} zones={data.zones} labelled={labelled} walls={walls} view={view} selected={selected} onSelect={selectZone} onView={changeView} />
       <Header zones={data.zones} floors={data.floors} onPick={selectZone} demo={data.source === 'demo'} />
       <FloorSwitcher floors={data.floors} view={view} onChange={changeView} />
       {view === 'out' && (
@@ -47,7 +48,7 @@ export default function App() {
           <button onClick={() => changeView('rdc')}>Entrer dans le bâtiment →</button>
         </div>
       )}
-      {view !== 'out' && <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} />}
+      {view !== 'out' && <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={walls} onToggleWalls={() => setWalls((w) => !w)} />}
       {selected && <ZonePanel zone={selected} floor={data.floors.find((f) => f.id === selected.floorId)} onClose={() => setSelected(null)} />}
     </div>
   )

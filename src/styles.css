@@ -148,3 +148,4 @@ button { font: inherit; cursor: pointer; }
   .hint { flex-direction: column; gap: 8px; bottom: 76px; white-space: normal; text-align: center; }
   .floors { left: 8px; right: 8px; overflow-x: auto; }
 }
+.legend .toggle-plain { cursor: pointer; opacity: .8; }
