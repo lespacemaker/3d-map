@@ -1,109 +1,126 @@
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import type { Floor, Zone } from '../types'
 import type { FloorView } from '../App'
-import { FLOOR_GAP, PLAN_WIDTH } from '../theme'
-import FloorSlab from './FloorSlab'
+import { FLOOR_GEOMETRY, toWorld } from '../data/building'
+import Floor3D, { type FloorState } from './Floor3D'
+import Shell from './Shell'
+import Site from './Site'
 import Snow from './Snow'
-import { ChristmasTree, Gift } from './Decorations'
 
 interface Props {
   floors: Floor[]
   zones: Zone[]
+  labelled: Set<string>
   view: FloorView
   selected: Zone | null
   onSelect: (z: Zone | null) => void
-  onPickFloor: (id: string) => void
+  onView: (v: FloorView) => void
 }
 
-export function floorY(floor: Floor, view: FloorView, floors: Floor[]) {
-  if (view === 'all') return floor.level * FLOOR_GAP
-  const current = floors.find((f) => f.id === view)
-  const delta = floor.level - (current?.level ?? 0)
-  return delta * FLOOR_GAP + (delta > 0 ? 6 : 0)
+const STACK_GAP = 14
+
+const elevation = (f: Floor) => FLOOR_GEOMETRY[f.id]?.elevation ?? f.level * 3.6
+
+/** Hauteur d'un étage selon la vue : réelle, ou écartée en vue « Tous ». */
+export function floorY(f: Floor, view: FloorView) {
+  return view === 'all' ? f.level * STACK_GAP : elevation(f)
 }
 
-export default function MapScene({ floors, zones, view, selected, onSelect, onPickFloor }: Props) {
+function floorState(f: Floor, view: FloorView, floors: Floor[]): FloorState {
+  if (view === 'out') return 'hidden'
+  if (view === 'all' || view === f.id) return 'focus'
+  const cur = floors.find((x) => x.id === view)
+  return cur && f.level < cur.level ? 'dim' : 'hidden'
+}
+
+export default function MapScene({ floors, zones, labelled, view, selected, onSelect, onView }: Props) {
+  const byFloor = useMemo(() => {
+    const m = new Map<string, Zone[]>()
+    zones.forEach((z) => m.set(z.floorId, [...(m.get(z.floorId) ?? []), z]))
+    return m
+  }, [zones])
+
   return (
     <Canvas
       className="scene"
       shadows
       dpr={[1, 2]}
-      camera={{ position: [0, 26, 30], fov: 42, near: 0.1, far: 400 }}
+      camera={{ position: [92, 42, 58], fov: 40, near: 0.5, far: 900 }}
       onPointerMissed={() => onSelect(null)}
       gl={{ antialias: true }}
     >
       <color attach="background" args={['#0b1a2e']} />
-      <fog attach="fog" args={['#0b1a2e', 70, 160]} />
-      <Stars radius={150} depth={40} count={2500} factor={4} fade speed={0.5} />
+      <fog attach="fog" args={['#0b1a2e', 180, 420]} />
+      <Stars radius={300} depth={60} count={3000} factor={5} fade speed={0.4} />
 
-      <hemisphereLight args={['#cfe3ff', '#20324d', 0.9]} />
-      <directionalLight position={[20, 35, 15]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]}>
-        <orthographicCamera attach="shadow-camera" args={[-40, 40, 40, -40, 1, 100]} />
+      <hemisphereLight args={['#dbe8ff', '#36506f', 1.1]} />
+      <directionalLight position={[60, 90, 40]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}>
+        <orthographicCamera attach="shadow-camera" args={[-90, 90, 90, -90, 1, 260]} />
       </directionalLight>
-      <pointLight position={[-22, 6, 16]} color="#ffb347" intensity={40} distance={30} />
 
-      {/* sol enneigé */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, -0.6, 0]} receiveShadow>
-        <circleGeometry args={[70, 64]} />
-        <meshStandardMaterial color="#e9f1fb" roughness={1} />
-      </mesh>
-
-      <ChristmasTree position={[-PLAN_WIDTH / 2 - 5, -0.6, 8]} scale={1.3} />
-      <Gift position={[-PLAN_WIDTH / 2 - 2.5, -0.6, 10.5]} />
-      <Gift position={[-PLAN_WIDTH / 2 - 3.8, -0.6, 11.5]} color="#1f7a4d" ribbon="#c8102e" size={0.6} />
-      <Gift position={[-PLAN_WIDTH / 2 - 7.2, -0.6, 10.8]} color="#2a5caa" ribbon="#ffffff" size={0.7} />
+      <Site />
+      <Shell visible={view === 'out'} onEnter={() => onView('rdc')} />
 
       <Suspense fallback={null}>
         {floors.map((f) => (
-          <FloorSlab
+          <Floor3D
             key={f.id}
             floor={f}
-            zones={zones.filter((z) => z.floorId === f.id)}
-            y={floorY(f, view, floors)}
-            visible={view === 'all' || view === f.id}
+            zones={byFloor.get(f.id) ?? []}
+            labelled={labelled}
+            y={floorY(f, view)}
+            state={floorState(f, view, floors)}
+            stacked={view === 'all'}
             selectedId={selected?.id}
             onSelect={onSelect}
-            stacked={view === 'all'}
-            onPickFloor={onPickFloor}
+            onPickFloor={(id) => onView(id)}
           />
         ))}
       </Suspense>
 
-      <Snow />
+      <Snow area={260} height={80} count={5000} />
       <CameraRig floors={floors} view={view} selected={selected} />
     </Canvas>
   )
 }
 
-/** Recentre la caméra en douceur sur l'étage ou le local choisi. */
+/** Déplace la caméra en douceur vers la vue demandée (extérieur, étage, local). */
 function CameraRig({ floors, view, selected }: { floors: Floor[]; view: FloorView; selected: Zone | null }) {
   const controls = useRef<OrbitControlsImpl>(null)
-  const goal = useRef<THREE.Vector3 | null>(null)
+  const goal = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null)
 
   useEffect(() => {
     if (selected) {
       const f = floors.find((fl) => fl.id === selected.floorId)
       if (!f) return
-      const depth = PLAN_WIDTH / f.aspect
-      goal.current = new THREE.Vector3((selected.x - 0.5) * PLAN_WIDTH, floorY(f, view, floors), (selected.y - 0.5) * depth)
+      const [x, z] = toWorld([selected.x, selected.y])
+      const y = floorY(f, view)
+      goal.current = { target: new THREE.Vector3(x, y, z), pos: new THREE.Vector3(x + 8, y + 32, z + 30) }
+      return
+    }
+    if (view === 'out') {
+      goal.current = { target: new THREE.Vector3(10, 3, 0), pos: new THREE.Vector3(92, 42, 58) }
+    } else if (view === 'all') {
+      const top = Math.max(0, ...floors.map((f) => f.level)) * STACK_GAP
+      goal.current = { target: new THREE.Vector3(0, top / 2, 0), pos: new THREE.Vector3(60, top / 2 + 55, 95) }
     } else {
-      const top = Math.max(0, ...floors.map((f) => f.level))
-      goal.current = new THREE.Vector3(0, view === 'all' ? (top * FLOOR_GAP) / 2 : 0, 0)
+      const f = floors.find((fl) => fl.id === view)
+      const y = f ? floorY(f, view) : 0
+      goal.current = { target: new THREE.Vector3(0, y, 0), pos: new THREE.Vector3(8, y + 62, 52) }
     }
   }, [selected, view, floors])
 
   useFrame((_, dt) => {
     const c = controls.current
     if (!c || !goal.current) return
-    const k = 1 - Math.exp(-dt * 4)
-    const delta = goal.current.clone().sub(c.target).multiplyScalar(k)
-    c.target.add(delta)
-    c.object.position.add(delta)
-    if (delta.lengthSq() < 1e-6) goal.current = null
+    const k = 1 - Math.exp(-dt * 3)
+    c.target.lerp(goal.current.target, k)
+    c.object.position.lerp(goal.current.pos, k)
+    if (c.object.position.distanceToSquared(goal.current.pos) < 0.01) goal.current = null
   })
 
   return (
@@ -111,9 +128,9 @@ function CameraRig({ floors, view, selected }: { floors: Floor[]; view: FloorVie
       ref={controls}
       makeDefault
       enableDamping
-      maxPolarAngle={1.3}
-      minDistance={8}
-      maxDistance={90}
+      maxPolarAngle={1.35}
+      minDistance={12}
+      maxDistance={260}
       onStart={() => (goal.current = null)}
     />
   )

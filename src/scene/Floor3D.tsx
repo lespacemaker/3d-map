@@ -1,0 +1,193 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber'
+import { Html } from '@react-three/drei'
+import * as THREE from 'three'
+import type { Floor, Zone } from '../types'
+import { FLOOR_GEOMETRY, toWorld, type FloorGeometry } from '../data/building'
+import { CATEGORY } from '../theme'
+import { createPlanMaterial } from './planMaterial'
+import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
+import Garland from './Garland'
+
+export type FloorState = 'focus' | 'dim' | 'hidden'
+
+interface Props {
+  floor: Floor
+  zones: Zone[]
+  /** Locaux qui affichent une étiquette */
+  labelled: Set<string>
+  y: number
+  state: FloorState
+  stacked: boolean
+  selectedId?: string
+  onSelect: (z: Zone) => void
+  onPickFloor: (id: string) => void
+}
+
+const SLAB = 0.35
+const FULL_FRAME: FloorGeometry = { elevation: 0, height: 3.6, footprints: [[[0.03, 0.25], [0.97, 0.25], [0.97, 0.95], [0.03, 0.95]]] }
+
+/** Un étage : dalle avec le plan, locaux colorés et cloisonnés, étiquettes. */
+export default function Floor3D({ floor, zones, labelled, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
+  const geom = FLOOR_GEOMETRY[floor.id] ?? FULL_FRAME
+  const texture = useLoader(THREE.TextureLoader, floor.planUrl)
+  const [hovered, setHovered] = useState<string | null>(null)
+
+  // ---------------------------------------------------------------- matériaux (tous fondus ensemble)
+  const mats = useMemo(() => {
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 8
+    const plan = createPlanMaterial(texture)
+    const side = new THREE.MeshStandardMaterial({ color: '#d9d2c3', transparent: true })
+    const wall = new THREE.MeshStandardMaterial({ color: '#fbf7ee', roughness: 0.9, transparent: true })
+    const outer = new THREE.MeshStandardMaterial({ color: '#8a2232', roughness: 0.8, transparent: true })
+    return { plan, side, wall, outer }
+  }, [texture])
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats])
+
+  // ---------------------------------------------------------------- géométries
+  const slabs = useMemo(
+    () =>
+      geom.footprints.map((fp) => {
+        const g = new THREE.ExtrudeGeometry(shapeFrom(fp), { depth: SLAB, bevelEnabled: false })
+        return planUV(g)
+      }),
+    [geom],
+  )
+  const rooms = useMemo(() => zones.filter((z) => z.polygon && z.polygon.length >= 3), [zones])
+  const innerWalls = useMemo(() => (rooms.length ? wallsGeometry(rooms.map((z) => z.polygon!), 1.1, 0.12) : null), [rooms])
+  const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
+  const roomGeoms = useMemo(() => new Map(rooms.map((z) => [z.id, new THREE.ShapeGeometry(shapeFrom(z.polygon!))])), [rooms])
+  const rings = useMemo(() => geom.footprints.map((fp) => fp.map(toWorld)), [geom])
+  useEffect(
+    () => () => {
+      slabs.forEach((g) => g.dispose())
+      innerWalls?.dispose()
+      outerWalls.dispose()
+      roomGeoms.forEach((g) => g.dispose())
+    },
+    [slabs, innerWalls, outerWalls, roomGeoms],
+  )
+
+  // ---------------------------------------------------------------- animation : hauteur et fondu
+  const group = useRef<THREE.Group>(null)
+  const fade = useRef(state === 'hidden' ? 0 : state === 'dim' ? 0.3 : 1)
+  const roomMats = useRef(new Map<string, THREE.MeshStandardMaterial>())
+  const [opacity, setOpacity] = useState(fade.current)
+
+  useFrame((_, dt) => {
+    const g = group.current
+    if (!g) return
+    const k = 1 - Math.exp(-dt * 6)
+    g.position.y += (y - g.position.y) * k
+    const target = state === 'hidden' ? 0 : state === 'dim' ? 0.3 : 1
+    fade.current += (target - fade.current) * k
+    const f = fade.current
+    mats.plan.uniforms.opacity.value = f
+    ;[mats.side, mats.wall, mats.outer].forEach((m) => {
+      m.opacity = f
+      m.depthWrite = f > 0.95
+    })
+    roomMats.current.forEach((m, id) => {
+      const active = id === hovered || id === selectedId
+      m.opacity = f * (active ? 0.75 : 0.32)
+      m.emissiveIntensity = active ? 0.35 : 0
+    })
+    g.visible = f > 0.02
+    if (Math.abs(f - opacity) > 0.05) setOpacity(f)
+  })
+
+  const interactive = state === 'focus' && !stacked
+  const pick = (z: Zone) => (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    if (stacked) onPickFloor(floor.id)
+    else if (interactive) onSelect(z)
+  }
+  const hover = (id: string | null) => (e: ThreeEvent<PointerEvent>) => {
+    if (!interactive && !stacked) return
+    e.stopPropagation()
+    setHovered(id)
+    document.body.style.cursor = id ? 'pointer' : ''
+  }
+
+  const tagCorner = useMemo(() => {
+    const all = geom.footprints.flat().map(toWorld)
+    return all.reduce((a, b) => (b[0] + b[1] > a[0] + a[1] ? b : a))
+  }, [geom])
+
+  return (
+    <group ref={group} position={[0, y, 0]}>
+      {slabs.map((g, i) => (
+        <mesh
+          key={i}
+          geometry={g}
+          material={[mats.plan, mats.side]}
+          rotation-x={-Math.PI / 2}
+          position-y={-SLAB}
+          receiveShadow
+          onClick={stacked ? (e) => { e.stopPropagation(); onPickFloor(floor.id) } : undefined}
+          onPointerOver={stacked ? hover('__floor') : undefined}
+          onPointerOut={stacked ? hover(null) : undefined}
+        />
+      ))}
+      <mesh geometry={outerWalls} material={mats.outer} castShadow />
+      {innerWalls && <mesh geometry={innerWalls} material={mats.wall} castShadow />}
+      {rooms.map((z) => (
+        <mesh
+          key={z.id}
+          geometry={roomGeoms.get(z.id)}
+          rotation-x={-Math.PI / 2}
+          position-y={0.03}
+          renderOrder={2}
+          onClick={pick(z)}
+          onPointerOver={hover(z.id)}
+          onPointerOut={hover(null)}
+        >
+          <meshStandardMaterial
+            ref={(m: THREE.MeshStandardMaterial | null) => {
+              if (m) roomMats.current.set(z.id, m)
+              else roomMats.current.delete(z.id)
+            }}
+            color={CATEGORY[z.category].color}
+            emissive={CATEGORY[z.category].color}
+            transparent
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+          />
+        </mesh>
+      ))}
+      {rings.map((ring, i) => (
+        <Garland key={i} ring={ring} y={1.55} spacing={1.4} size={0.13} opacity={opacity} />
+      ))}
+
+      {stacked && state !== 'hidden' && (
+        <Html position={[tagCorner[0], 1.6, tagCorner[1]]} zIndexRange={[40, 0]}>
+          <button className="floor-tag" onClick={() => onPickFloor(floor.id)}>{floor.name} →</button>
+        </Html>
+      )}
+      {interactive &&
+        zones.map((z) => {
+          const [x, zz] = toWorld([z.x, z.y])
+          const big = z.polygon ? polygonArea(z.polygon) > 55 : false
+          const active = z.id === hovered || z.id === selectedId
+          if (!labelled.has(z.id) && !active) return null
+          return (
+            <Html key={z.id} position={[x, 1.5, zz]} center zIndexRange={[active ? 60 : 50, 0]}>
+              <button
+                className={`pin${active ? ' pin-selected' : ''}${big ? ' pin-big' : ''}${z.category === 'service' ? ' pin-small' : ''}`}
+                style={{ ['--pin' as string]: CATEGORY[z.category].color }}
+                onClick={(e) => { e.stopPropagation(); onSelect(z) }}
+                onPointerEnter={() => setHovered(z.id)}
+                onPointerLeave={() => setHovered(null)}
+                title={z.workshop?.name ?? z.label}
+              >
+                {z.code && <span className="pin-code">{z.code}</span>}
+                <span className="pin-label">{z.workshop?.name ?? z.label}</span>
+              </button>
+            </Html>
+          )
+        })}
+    </group>
+  )
+}

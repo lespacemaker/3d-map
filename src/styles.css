@@ -134,3 +134,17 @@ button { font: inherit; cursor: pointer; }
   background: var(--red); color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,.35);
 }
 .floor-tag:hover { background: #a50d26; }
+
+/* ---------- vue extérieure */
+.hint {
+  position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 90;
+  background: var(--cream); border-radius: 14px; padding: 12px 16px; display: flex; gap: 14px; align-items: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); border: 2px solid var(--gold); white-space: nowrap;
+}
+.hint button { border: 0; border-radius: 10px; background: var(--red); color: #fff; font-weight: 700; padding: 10px 14px; }
+.hint button:hover { background: #a50d26; }
+.pin-big .pin-label { max-width: 150px; margin-right: 6px; }
+@media (max-width: 640px) {
+  .hint { flex-direction: column; gap: 8px; bottom: 76px; white-space: normal; text-align: center; }
+  .floors { left: 8px; right: 8px; overflow-x: auto; }
+}

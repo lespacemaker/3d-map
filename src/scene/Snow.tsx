@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
 /** Neige qui tombe doucement sur toute la scène. */
-export default function Snow({ count = 2500, area = 90, height = 40 }) {
+export default function Snow({ count = 2500, area = 90, height = 40 }: { count?: number; area?: number; height?: number }) {
   const ref = useRef<THREE.Points>(null)
   const { positions, speeds } = useMemo(() => {
     const positions = new Float32Array(count * 3)
@@ -46,7 +46,7 @@ export default function Snow({ count = 2500, area = 90, height = 40 }) {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
-      <pointsMaterial map={sprite} size={0.35} transparent depthWrite={false} opacity={0.9} sizeAttenuation />
+      <pointsMaterial map={sprite} size={0.5} transparent depthWrite={false} opacity={0.9} sizeAttenuation />
     </points>
   )
 }

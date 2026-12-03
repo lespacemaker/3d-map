@@ -7,44 +7,48 @@ import FloorSwitcher from './components/FloorSwitcher'
 import ZonePanel from './components/ZonePanel'
 import Legend from './components/Legend'
 
-export type FloorView = string | 'all'
+/** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
+export type FloorView = 'out' | 'all' | string
 
 export default function App() {
   const [data, setData] = useState<MapData | null>(null)
-  const [view, setView] = useState<FloorView>('rdc')
+  const [view, setView] = useState<FloorView>('out')
   const [selected, setSelected] = useState<Zone | null>(null)
   const [showServices, setShowServices] = useState(false)
 
   useEffect(() => {
-    loadMapData().then((d) => {
-      setData(d)
-      if (d.floors.length && !d.floors.some((f) => f.id === 'rdc')) setView(d.floors[0].id)
-    })
+    loadMapData().then(setData)
   }, [])
 
-  const zones = useMemo(
-    () => (data?.zones ?? []).filter((z) => showServices || z.category !== 'service' || z.id === selected?.id),
-    [data, showServices, selected],
+  const labelled = useMemo(
+    () => new Set((data?.zones ?? []).filter((z) => showServices || z.category !== 'service').map((z) => z.id)),
+    [data, showServices],
   )
 
   const selectZone = (z: Zone | null) => {
     setSelected(z)
     if (z && view !== z.floorId) setView(z.floorId)
   }
-
-  if (!data) {
-    return <div className="loading">🎄 Chargement de la carte…</div>
+  const changeView = (v: FloorView) => {
+    setView(v)
+    setSelected(null)
   }
+
+  if (!data) return <div className="loading">🎄 Chargement de la carte…</div>
 
   return (
     <div className="app">
-      <MapScene floors={data.floors} zones={zones} view={view} selected={selected} onSelect={selectZone} onPickFloor={(id) => { setView(id); setSelected(null) }} />
+      <MapScene floors={data.floors} zones={data.zones} labelled={labelled} view={view} selected={selected} onSelect={selectZone} onView={changeView} />
       <Header zones={data.zones} floors={data.floors} onPick={selectZone} demo={data.source === 'demo'} />
-      <FloorSwitcher floors={data.floors} view={view} onChange={(v) => { setView(v); setSelected(null) }} />
-      <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} />
-      {selected && (
-        <ZonePanel zone={selected} floor={data.floors.find((f) => f.id === selected.floorId)} onClose={() => setSelected(null)} />
+      <FloorSwitcher floors={data.floors} view={view} onChange={changeView} />
+      {view === 'out' && (
+        <div className="hint">
+          <div>Bienvenue au <strong>2875, rue Hochelaga</strong> !</div>
+          <button onClick={() => changeView('rdc')}>Entrer dans le bâtiment →</button>
+        </div>
       )}
+      {view !== 'out' && <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} />}
+      {selected && <ZonePanel zone={selected} floor={data.floors.find((f) => f.id === selected.floorId)} onClose={() => setSelected(null)} />}
     </div>
   )
 }
