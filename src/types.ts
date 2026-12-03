@@ -1,0 +1,49 @@
+export type ZoneCategory = 'atelier' | 'commun' | 'bureau' | 'service'
+
+export interface Floor {
+  id: string
+  name: string
+  /** Ordre d'empilement (0 = rez-de-chaussée) */
+  level: number
+  /** URL de l'image du plan actif pour cet étage */
+  planUrl: string
+  /** Ratio largeur / hauteur de l'image du plan */
+  aspect: number
+}
+
+export interface Photo {
+  id: string
+  url: string
+  caption?: string
+}
+
+export interface Workshop {
+  id: string
+  name: string
+  type: string
+  description?: string
+  website?: string
+  instagram?: string
+  photos: Photo[]
+}
+
+export interface Zone {
+  id: string
+  floorId: string
+  /** Numéro du local sur le plan d'architecte (ex. 103) */
+  code?: string
+  label: string
+  category: ZoneCategory
+  /** Position du repère, en coordonnées normalisées du plan (0..1) */
+  x: number
+  y: number
+  /** Contour optionnel, en coordonnées normalisées du plan */
+  polygon?: [number, number][]
+  workshop?: Workshop
+}
+
+export interface MapData {
+  floors: Floor[]
+  zones: Zone[]
+  source: 'demo' | 'supabase'
+}

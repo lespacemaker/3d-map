@@ -1,0 +1,59 @@
+import { demoData } from '../data/seed'
+import type { MapData, Zone } from '../types'
+import { supabase } from './supabase'
+
+export async function loadMapData(): Promise<MapData> {
+  if (!supabase) return demoData
+
+  const [floorsRes, zonesRes] = await Promise.all([
+    supabase.from('floors_public').select('*').order('level'),
+    supabase
+      .from('zones')
+      .select('id, floor_id, code, label, category, x, y, polygon, workshop:workshops(id, name, type, description, website, instagram, photos:workshop_photos(id, path, caption, position))'),
+  ])
+  if (floorsRes.error || zonesRes.error) {
+    console.error('Supabase indisponible, données de démo utilisées', floorsRes.error ?? zonesRes.error)
+    return demoData
+  }
+
+  const photoUrl = (path: string) => supabase!.storage.from('photos').getPublicUrl(path).data.publicUrl
+
+  const zones: Zone[] = (zonesRes.data ?? []).map((z: any) => {
+    const w = Array.isArray(z.workshop) ? z.workshop[0] : z.workshop
+    return {
+      id: z.id,
+      floorId: z.floor_id,
+      code: z.code ?? undefined,
+      label: z.label,
+      category: z.category,
+      x: z.x,
+      y: z.y,
+      polygon: z.polygon ?? undefined,
+      workshop: w
+        ? {
+            id: w.id,
+            name: w.name,
+            type: w.type,
+            description: w.description ?? undefined,
+            website: w.website ?? undefined,
+            instagram: w.instagram ?? undefined,
+            photos: (w.photos ?? [])
+              .sort((a: any, b: any) => a.position - b.position)
+              .map((p: any) => ({ id: p.id, url: photoUrl(p.path), caption: p.caption ?? undefined })),
+          }
+        : undefined,
+    }
+  })
+
+  return {
+    floors: (floorsRes.data ?? []).map((f: any) => ({
+      id: f.id,
+      name: f.name,
+      level: f.level,
+      planUrl: supabase!.storage.from('plans').getPublicUrl(f.plan_path).data.publicUrl,
+      aspect: f.plan_aspect,
+    })),
+    zones,
+    source: 'supabase',
+  }
+}
