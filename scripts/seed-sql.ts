@@ -2,6 +2,7 @@
 // Usage : node --experimental-strip-types scripts/seed-sql.ts
 import { readFileSync, writeFileSync } from 'node:fs'
 import { demoData } from '../src/data/seed.ts'
+import { SHARED_WEBSITE, SHARED_WORKSHOPS } from '../src/data/sharedWorkshops.ts'
 
 const q = (s: unknown) => (s === undefined || s === null ? 'null' : `'${String(s).replace(/'/g, "''")}'`)
 const j = (v: unknown) => (v === undefined ? 'null' : `${q(JSON.stringify(v))}::jsonb`)
@@ -40,5 +41,19 @@ for (const z of demoData.zones) {
 for (const w of demoData.walls) {
   out.push(`insert into public.walls (id, floor_id, points) values (${q(w.id)}, ${q(w.floorId)}, ${j(w.points)});`)
 }
+// Ateliers partagés (formations) : script à part, relançable, qui ne touche pas aux gérants déjà ajoutés
+const shared: string[] = ['-- Ateliers partagés de LESPACEMAKER (accessibles après formation), avec les photos du site.', '-- Relançable : met à jour les fiches sans toucher aux gérants ni aux photos ajoutées depuis.']
+for (const w of SHARED_WORKSHOPS) {
+  shared.push(`insert into public.workshops (id, zone_id, name, type, description, website) values (${q('atelier-' + w.zoneId)}, ${q(w.zoneId)}, ${q(w.name)}, ${q(w.type)}, ${q(w.description)}, ${q(SHARED_WEBSITE)})
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type,
+    description = coalesce(nullif(public.workshops.description, ''), excluded.description), website = coalesce(nullif(public.workshops.website, ''), excluded.website);`)
+  w.photos.forEach((url, i) => {
+    shared.push(`insert into public.workshop_photos (workshop_id, path, position)
+  select id, ${q(url)}, ${i} from public.workshops where zone_id = ${q(w.zoneId)}
+  and not exists (select 1 from public.workshop_photos p where p.workshop_id = workshops.id and p.path = ${q(url)});`)
+  })
+}
+out.push('\n-- ---------------------------------------------------------------- Ateliers partagés', ...shared.slice(2))
 writeFileSync(new URL('../supabase/setup.sql', import.meta.url), out.join('\n') + '\n')
+writeFileSync(new URL('../supabase/ateliers-partages.sql', import.meta.url), shared.join('\n') + '\n')
 console.log(`setup.sql : ${demoData.zones.length} locaux, ${demoData.walls.length} murs`)

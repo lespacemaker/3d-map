@@ -29,6 +29,12 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 4. Base déjà installée avant l'espace gérant : exécuter seulement `supabase/migrations/0005_managers.sql`
    (ne pas relancer `setup.sql`, qui remet tout à zéro, comptes compris).
 
+5. Ateliers partagés (bois, métal, forge, textile, cuir, sérigraphie, céramique, 3D et électronique) : exécuter
+   `supabase/ateliers-partages.sql`. Fiches et photos reprises de la page Formations du site ; relançable.
+
+**Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
+Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
+
 **Donner un atelier à un gérant** : dans l'éditeur, sélectionner le local, remplir le nom de l'atelier, puis ajouter
 le courriel du gérant. S'il n'a pas encore de compte, l'invitation s'applique quand il s'inscrit dans « Mon atelier ».
 

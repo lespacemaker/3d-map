@@ -28,7 +28,7 @@ interface Props {
 const HELP: Record<Tool, string> = {
   select: 'Clique sur un mur ou un local pour le choisir, puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
-  zone: 'Clique autour du local. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
+  zone: "Clique autour du local. Reclique sur le premier point (ou Entrée) pour fermer le contour. Pour un atelier privé, dessine-le à l'intérieur d'une zone « Ateliers » : il apparaîtra dans sa liste.",
 }
 
 export default function Editor({ data, original, onExit }: Props) {

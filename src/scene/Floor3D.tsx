@@ -8,6 +8,7 @@ import { CATEGORY } from '../theme'
 import { createPlanMaterial } from './planMaterial'
 import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
 import Garland from './Garland'
+import { parents } from '../lib/nesting'
 
 export type FloorState = 'focus' | 'dim' | 'hidden'
 
@@ -59,6 +60,17 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
     [geom],
   )
   const rooms = useMemo(() => zones.filter((z) => z.polygon && z.polygon.length >= 3), [zones])
+  // un local dessiné dans un autre (atelier privé dans « Ateliers ») passe au-dessus, pour le voir et le cliquer
+  const depth = useMemo(() => {
+    const up = parents(zones)
+    const d = new Map<string, number>()
+    for (const z of zones) {
+      let n = 0
+      for (let id = up.get(z.id); id && n < 5; id = up.get(id)) n++
+      d.set(z.id, n)
+    }
+    return d
+  }, [zones])
   const innerWalls = useMemo(() => (walls.length ? wallsGeometry(walls.map((w) => w.points), 1.1, 0.12, false) : null), [walls])
   const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
   const roomGeoms = useMemo(() => new Map(rooms.map((z) => [z.id, new THREE.ShapeGeometry(shapeFrom(z.polygon!))])), [rooms])
@@ -141,8 +153,8 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           key={z.id}
           geometry={roomGeoms.get(z.id)}
           rotation-x={-Math.PI / 2}
-          position-y={0.03}
-          renderOrder={2}
+          position-y={0.03 + (depth.get(z.id) ?? 0) * 0.04}
+          renderOrder={2 + (depth.get(z.id) ?? 0)}
           onClick={pick(z)}
           onPointerOver={hover(z.id)}
           onPointerOut={hover(null)}

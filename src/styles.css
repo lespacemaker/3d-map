@@ -270,3 +270,11 @@ button { font: inherit; cursor: pointer; }
 .ed-manager-add { display: flex; gap: 6px; }
 .ed-manager-add input { flex: 1; min-width: 0; }
 .ed-manager-add button { border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 700; padding: 0 10px; }
+.panel-up { border: 0; background: none; color: var(--red); font: inherit; font-weight: 600; padding: 0; cursor: pointer; }
+.panel-inner { margin-top: 14px; }
+.panel-inner h3 { margin: 0 0 6px; font-size: 14px; }
+.panel-inner ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.panel-inner button { width: 100%; display: flex; gap: 8px; align-items: baseline; text-align: left; border: 1px solid #e6dcc2; background: #fff; border-radius: 8px; padding: 6px 9px; font: inherit; cursor: pointer; }
+.panel-inner button:hover { border-color: var(--red); }
+.panel-inner span { font-size: 12px; opacity: .7; }
+.panel-inner em { margin-left: auto; font-size: 11px; opacity: .6; font-style: normal; }

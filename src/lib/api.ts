@@ -23,7 +23,7 @@ export async function loadMapData(): Promise<MapData> {
     return demoData
   }
 
-  const photoUrl = (path: string) => supabase!.storage.from('photos').getPublicUrl(path).data.publicUrl
+  const photoUrl = (path: string) => (/^https?:\/\//.test(path) ? path : supabase!.storage.from('photos').getPublicUrl(path).data.publicUrl)
 
   const zones: Zone[] = (zonesRes.data ?? []).map((z: any) => {
     const w = Array.isArray(z.workshop) ? z.workshop[0] : z.workshop

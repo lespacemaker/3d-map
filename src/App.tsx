@@ -11,6 +11,7 @@ import Editor from './editor/Editor'
 import AdminGate from './editor/AdminGate'
 import ManagerPage from './manager/ManagerPage'
 import { startSync } from './lib/sync'
+import { parents } from './lib/nesting'
 
 /** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
 export type FloorView = 'out' | 'all' | string
@@ -46,6 +47,7 @@ export default function App() {
     () => new Set((data?.zones ?? []).filter((z) => showServices || z.category !== 'service').map((z) => z.id)),
     [data, showServices],
   )
+  const nest = useMemo(() => parents(data?.zones ?? []), [data?.zones])
   // garder la fiche ouverte à jour si le local a été modifié
   const current = selected && data ? data.zones.find((z) => z.id === selected.id) ?? null : null
 
@@ -95,7 +97,16 @@ export default function App() {
       {view !== 'out' && (
         <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
       )}
-      {current && <ZonePanel zone={current} floor={data.floors.find((f) => f.id === current.floorId)} onClose={() => setSelected(null)} />}
+      {current && (
+        <ZonePanel
+          zone={current}
+          floor={data.floors.find((f) => f.id === current.floorId)}
+          inner={data.zones.filter((z) => nest.get(z.id) === current.id)}
+          parent={data.zones.find((z) => z.id === nest.get(current.id))}
+          onPick={selectZone}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   )
 }

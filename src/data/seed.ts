@@ -1,6 +1,7 @@
 import rooms from './rooms.json' with { type: 'json' }
 import type { Floor, MapData, Wall, Zone, ZoneCategory } from '../types.ts'
 import { centroid, EXTRA_ROOMS, ROOM_SHAPES } from './building.ts'
+import { SHARED_WEBSITE, SHARED_WORKSHOPS, workshopId } from './sharedWorkshops.ts'
 
 const base = import.meta.env?.BASE_URL ?? '/'
 
@@ -51,7 +52,15 @@ const extras: Zone[] = EXTRA_ROOMS.map((e) => {
   return { id: `${e.floorId}-${e.id}`, floorId: e.floorId, label: e.label, category: 'atelier', x, y, polygon: e.shape }
 })
 
-export const demoZones: Zone[] = [...fromPlan, ...extras]
+export const demoZones: Zone[] = [...fromPlan, ...extras].map((z) => {
+  const w = SHARED_WORKSHOPS.find((s) => s.zoneId === z.id)
+  if (!w) return z
+  const id = workshopId(z.id)
+  return {
+    ...z,
+    workshop: { id, name: w.name, type: w.type, description: w.description, website: SHARED_WEBSITE, photos: w.photos.map((url, i) => ({ id: `${id}-${i}`, url })) },
+  }
+})
 
 /** Murs de départ : les côtés des locaux relevés, sans doublons. */
 function wallsFromRooms(zones: Zone[]): Wall[] {

@@ -12,7 +12,7 @@ export interface WorkshopCard {
   photos: { id: string; path: string; url: string; caption: string; position: number }[]
 }
 
-const photoUrl = (path: string) => supabase!.storage.from('photos').getPublicUrl(path).data.publicUrl
+const photoUrl = (path: string) => (/^https?:\/\//.test(path) ? path : supabase!.storage.from('photos').getPublicUrl(path).data.publicUrl)
 const FLOOR_NAMES: Record<string, string> = { rdc: 'Rez', etage2b: '2e · Mezzanine', etage2c: 'Phase C' }
 
 /** Les ateliers que ce compte gère ; un admin les voit tous. */
@@ -93,7 +93,7 @@ export async function addPhoto(workshopId: string, file: File, position: number)
 export async function removePhoto(p: { id: string; path: string }) {
   const r = await supabase!.from('workshop_photos').delete().eq('id', p.id)
   if (r.error) throw new Error(r.error.message)
-  await supabase!.storage.from('photos').remove([p.path])
+  if (!/^https?:\/\//.test(p.path)) await supabase!.storage.from('photos').remove([p.path])
 }
 
 export async function updatePhotos(photos: { id: string; caption: string; position: number }[]) {
