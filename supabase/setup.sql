@@ -1,0 +1,486 @@
+-- LESPACEMAKER · installation complète : coller tout ce fichier dans Supabase > SQL Editor, puis Run.
+-- LESPACEMAKER · carte des ateliers
+-- Schéma initial : étages, versions de plan, zones, ateliers, gérants, photos.
+-- À exécuter dans Supabase > SQL Editor (ou via `supabase db push`).
+
+-- ---------------------------------------------------------------- Rôles
+create table public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  email text,
+  display_name text,
+  role text not null default 'manager' check (role in ('admin', 'manager')),
+  created_at timestamptz not null default now()
+);
+
+-- Crée automatiquement un profil à l'inscription
+create function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  -- le tout premier compte créé devient administrateur, les suivants sont gérants
+  insert into public.profiles (id, email, role)
+  values (new.id, new.email, case when exists (select 1 from public.profiles where role = 'admin') then 'manager' else 'admin' end);
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+create function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')
+$$;
+
+-- ---------------------------------------------------------------- Étages et plans
+create table public.floors (
+  id text primary key,                -- ex. 'rdc', 'etage2b'
+  name text not null,                 -- libellé affiché
+  level int not null,                 -- ordre d'empilement, 0 = rez
+  created_at timestamptz not null default now()
+);
+
+-- Chaque upload de plan crée une version ; une seule est active par étage.
+create table public.plan_versions (
+  id uuid primary key default gen_random_uuid(),
+  floor_id text not null references public.floors (id) on delete cascade,
+  path text not null,                 -- chemin dans le bucket 'plans'
+  aspect real not null,               -- largeur / hauteur de l'image
+  note text,
+  is_active boolean not null default false,
+  uploaded_by uuid references auth.users (id),
+  uploaded_at timestamptz not null default now()
+);
+create unique index plan_versions_one_active on public.plan_versions (floor_id) where is_active;
+
+create view public.floors_public with (security_invoker = true) as
+  select f.id, f.name, f.level, p.path as plan_path, p.aspect as plan_aspect
+  from public.floors f
+  join public.plan_versions p on p.floor_id = f.id and p.is_active;
+
+-- ---------------------------------------------------------------- Zones et ateliers
+create table public.zones (
+  id text primary key default gen_random_uuid()::text,
+  floor_id text not null references public.floors (id) on delete cascade,
+  code text,                          -- numéro de local sur le plan
+  label text not null,
+  category text not null default 'atelier' check (category in ('atelier', 'commun', 'bureau', 'service')),
+  x real not null,                    -- repère, coordonnées normalisées 0..1
+  y real not null,
+  polygon jsonb,                      -- [[x, y], ...] normalisés, optionnel
+  created_at timestamptz not null default now()
+);
+
+create table public.workshops (
+  id text primary key default gen_random_uuid()::text,
+  zone_id text unique references public.zones (id) on delete set null,
+  name text not null,
+  type text not null default 'Atelier',
+  description text,
+  website text,
+  instagram text,
+  updated_at timestamptz not null default now()
+);
+
+create table public.workshop_managers (
+  workshop_id text not null references public.workshops (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  primary key (workshop_id, user_id)
+);
+
+create table public.workshop_photos (
+  id uuid primary key default gen_random_uuid(),
+  workshop_id text not null references public.workshops (id) on delete cascade,
+  path text not null,                 -- chemin dans le bucket 'photos' : <workshop_id>/<fichier>
+  caption text,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create function public.manages(w text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.workshop_managers where workshop_id = w and user_id = auth.uid())
+$$;
+
+-- ---------------------------------------------------------------- Sécurité (RLS)
+alter table public.profiles enable row level security;
+alter table public.floors enable row level security;
+alter table public.plan_versions enable row level security;
+alter table public.zones enable row level security;
+alter table public.workshops enable row level security;
+alter table public.workshop_managers enable row level security;
+alter table public.workshop_photos enable row level security;
+
+-- Lecture publique de la carte
+create policy "lecture publique" on public.floors for select using (true);
+create policy "lecture publique" on public.plan_versions for select using (true);
+create policy "lecture publique" on public.zones for select using (true);
+create policy "lecture publique" on public.workshops for select using (true);
+create policy "lecture publique" on public.workshop_photos for select using (true);
+
+-- Les admins gèrent tout
+create policy "admin" on public.floors for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.plan_versions for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.zones for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.workshops for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.workshop_managers for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.workshop_photos for all using (public.is_admin()) with check (public.is_admin());
+create policy "admin" on public.profiles for all using (public.is_admin()) with check (public.is_admin());
+
+-- Chacun voit son profil et ses ateliers
+create policy "soi-même" on public.profiles for select using (id = auth.uid());
+create policy "soi-même" on public.workshop_managers for select using (user_id = auth.uid());
+
+-- Les gérants modifient la fiche et les photos de leur atelier
+create policy "gérant" on public.workshops for update using (public.manages(id)) with check (public.manages(id));
+create policy "gérant" on public.workshop_photos for insert with check (public.manages(workshop_id));
+create policy "gérant" on public.workshop_photos for update using (public.manages(workshop_id));
+create policy "gérant" on public.workshop_photos for delete using (public.manages(workshop_id));
+
+-- ---------------------------------------------------------------- Stockage
+insert into storage.buckets (id, name, public) values ('plans', 'plans', true), ('photos', 'photos', true)
+on conflict (id) do nothing;
+
+create policy "plans : admin" on storage.objects for all
+  using (bucket_id = 'plans' and public.is_admin())
+  with check (bucket_id = 'plans' and public.is_admin());
+
+create policy "photos : admin" on storage.objects for all
+  using (bucket_id = 'photos' and public.is_admin())
+  with check (bucket_id = 'photos' and public.is_admin());
+
+create policy "photos : gérant" on storage.objects for all
+  using (bucket_id = 'photos' and public.manages((storage.foldername(name))[1]))
+  with check (bucket_id = 'photos' and public.manages((storage.foldername(name))[1]));
+
+-- Murs intérieurs dessinés dans l'éditeur (lignes brisées en coordonnées normalisées du plan).
+create table public.walls (
+  id text primary key default gen_random_uuid()::text,
+  floor_id text not null references public.floors (id) on delete cascade,
+  points jsonb not null,              -- [[x, y], [x, y], ...]
+  updated_at timestamptz not null default now()
+);
+alter table public.walls enable row level security;
+create policy "lecture publique" on public.walls for select using (true);
+create policy "admin" on public.walls for all using (public.is_admin()) with check (public.is_admin());
+
+
+
+-- ---------------------------------------------------------------- Données de départ
+insert into public.floors (id, name, level) values ('rdc', 'Rez', 0);
+insert into public.plan_versions (floor_id, path, aspect, note, is_active) values ('rdc', 'bundled:rdc.webp', 1.4386, 'Plans d''architecte, directive 11 (mai 2026)', true);
+insert into public.floors (id, name, level) values ('etage2b', '2e · Mezzanine', 1);
+insert into public.plan_versions (floor_id, path, aspect, note, is_active) values ('etage2b', 'bundled:etage2b.webp', 1.4386, 'Plans d''architecte, directive 11 (mai 2026)', true);
+insert into public.floors (id, name, level) values ('etage2c', 'Phase C', 2);
+insert into public.plan_versions (floor_id, path, aspect, note, is_active) values ('etage2c', 'bundled:etage2c.webp', 1.4386, 'Plans d''architecte, directive 11 (mai 2026)', true);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101d', 'rdc', '101d', 'Corridor', 'service', 0.84550, 0.45689, '[[0.79,0.39],[0.93,0.39],[0.93,0.46],[0.855,0.46],[0.855,0.555],[0.79,0.555]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-103b', 'rdc', '103b', 'Atelier bois / sablage', 'atelier', 0.69250, 0.84250, '[[0.595,0.78],[0.79,0.78],[0.79,0.905],[0.595,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-100', 'rdc', '100', 'Vestibule', 'service', 0.90250, 0.85750, '[[0.885,0.84],[0.92,0.84],[0.92,0.875],[0.885,0.875]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101e', 'rdc', '101e', 'Serveurs', 'service', 0.81250, 0.89000, '[[0.79,0.875],[0.835,0.875],[0.835,0.905],[0.79,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-105a', 'rdc', '105a', 'Métal usinage', 'atelier', 0.52250, 0.83750, '[[0.45,0.77],[0.595,0.77],[0.595,0.905],[0.45,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101b', 'rdc', '101b', 'Atelier vélo', 'atelier', 0.83750, 0.81250, '[[0.79,0.75],[0.885,0.75],[0.885,0.875],[0.79,0.875]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-114', 'rdc', '114', 'Rangement', 'service', 0.20500, 0.81500, '[[0.185,0.77],[0.225,0.77],[0.225,0.86],[0.185,0.86]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-112', 'rdc', '112', 'Booth', 'atelier', 0.16250, 0.83750, '[[0.14,0.77],[0.185,0.77],[0.185,0.905],[0.14,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-113', 'rdc', '113', 'Toilettes', 'service', 0.28500, 0.79750, '[[0.255,0.735],[0.315,0.735],[0.315,0.86],[0.255,0.86]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-111', 'rdc', '111', 'Studio / montage vidéo', 'atelier', 0.09500, 0.83750, '[[0.05,0.77],[0.14,0.77],[0.14,0.905],[0.05,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101a', 'rdc', '101a', 'Lobby', 'commun', 0.86246, 0.70228, '[[0.79,0.62],[0.92,0.62],[0.92,0.84],[0.885,0.84],[0.885,0.75],[0.79,0.75]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-105b', 'rdc', '105b', 'Forge', 'atelier', 0.55000, 0.72500, '[[0.505,0.68],[0.595,0.68],[0.595,0.77],[0.505,0.77]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-116', 'rdc', '116', 'Conc.', 'service', 0.32750, 0.75500, '[[0.315,0.735],[0.34,0.735],[0.34,0.775],[0.315,0.775]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-105', 'rdc', '105', 'Atelier métal', 'atelier', 0.44705, 0.68110, '[[0.375,0.525],[0.595,0.525],[0.595,0.68],[0.505,0.68],[0.505,0.77],[0.45,0.77],[0.45,0.905],[0.345,0.905],[0.345,0.575],[0.375,0.575]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-115', 'rdc', '115', 'Salon / café des membres', 'commun', 0.29750, 0.69500, '[[0.255,0.655],[0.34,0.655],[0.34,0.735],[0.255,0.735]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-103', 'rdc', '103', 'Atelier bois', 'atelier', 0.69250, 0.58500, '[[0.595,0.39],[0.79,0.39],[0.79,0.78],[0.595,0.78]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-110', 'rdc', '110', 'Espace grands projets - salle-multi', 'commun', 0.17577, 0.54214, '[[0.05,0.355],[0.3,0.302],[0.3,0.53],[0.32,0.53],[0.32,0.655],[0.255,0.655],[0.255,0.77],[0.05,0.77]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101c', 'rdc', '101c', 'Cuisine', 'commun', 0.85500, 0.58750, '[[0.79,0.555],[0.92,0.555],[0.92,0.62],[0.79,0.62]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-102', 'rdc', '102', 'Toilettes', 'service', 0.88750, 0.50750, '[[0.855,0.46],[0.92,0.46],[0.92,0.555],[0.855,0.555]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-108a', 'rdc', '108a', 'Sandblast', 'atelier', 0.36000, 0.55000, '[[0.345,0.525],[0.375,0.525],[0.375,0.575],[0.345,0.575]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-108', 'rdc', '108', 'Finition extract.', 'atelier', 0.38500, 0.45750, '[[0.345,0.39],[0.425,0.39],[0.425,0.525],[0.345,0.525]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-107', 'rdc', '107', 'Finition', 'atelier', 0.51000, 0.45750, '[[0.425,0.39],[0.595,0.39],[0.595,0.525],[0.425,0.525]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-104', 'rdc', '104', 'Entreposage membres', 'commun', 0.78750, 0.35250, '[[0.645,0.315],[0.93,0.315],[0.93,0.39],[0.645,0.39]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-104a', 'rdc', '104a', 'Dépoussièreur', 'service', 0.62000, 0.35250, '[[0.595,0.315],[0.645,0.315],[0.645,0.39],[0.595,0.39]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-206', 'etage2b', '206', 'Bureau', 'bureau', 0.90250, 0.88000, '[[0.875,0.855],[0.93,0.855],[0.93,0.905],[0.875,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-200c', 'etage2b', '200c', 'Ateliers', 'atelier', 0.76250, 0.84000, '[[0.68,0.775],[0.845,0.775],[0.845,0.905],[0.68,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210b', 'etage2b', '210b', 'Couture', 'atelier', 0.64500, 0.78000, '[[0.61,0.655],[0.68,0.655],[0.68,0.905],[0.61,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-204', 'etage2b', '204', 'Bureau', 'bureau', 0.88750, 0.81250, '[[0.845,0.77],[0.93,0.77],[0.93,0.855],[0.845,0.855]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-202a', 'etage2b', '202a', 'Dry room', 'atelier', 0.76250, 0.75750, '[[0.73,0.74],[0.795,0.74],[0.795,0.775],[0.73,0.775]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-200b', 'etage2b', '200b', 'Sérigraphie', 'atelier', 0.87000, 0.58250, '[[0.81,0.52],[0.93,0.52],[0.93,0.645],[0.81,0.645]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210a', 'etage2b', '210a', 'Cuir', 'atelier', 0.57250, 0.78000, '[[0.535,0.655],[0.61,0.655],[0.61,0.905],[0.535,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-203', 'etage2b', '203', 'Wc', 'service', 0.81500, 0.71250, '[[0.795,0.65],[0.835,0.65],[0.835,0.775],[0.795,0.775]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-212', 'etage2b', '212', 'Céramique', 'atelier', 0.46750, 0.78000, '[[0.4,0.655],[0.535,0.655],[0.535,0.905],[0.4,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-201a', 'etage2b', '201a', 'Chambre noire', 'atelier', 0.70500, 0.73750, '[[0.68,0.7],[0.73,0.7],[0.73,0.775],[0.68,0.775]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-211', 'etage2b', '211', 'Salle réunion', 'commun', 0.37250, 0.85750, '[[0.345,0.81],[0.4,0.81],[0.4,0.905],[0.345,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-202', 'etage2b', '202', 'Sérigra. salle d''eau', 'atelier', 0.76250, 0.69500, '[[0.73,0.65],[0.795,0.65],[0.795,0.74],[0.73,0.74]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-201', 'etage2b', '201', 'Photo argentique', 'atelier', 0.70500, 0.67500, '[[0.68,0.65],[0.73,0.65],[0.73,0.7],[0.68,0.7]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-212B', 'etage2b', '212B', 'Glaçure', 'atelier', 0.37250, 0.78750, '[[0.345,0.765],[0.4,0.765],[0.4,0.81],[0.345,0.81]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-212A', 'etage2b', '212A', 'Fours', 'atelier', 0.37250, 0.71000, '[[0.345,0.655],[0.4,0.655],[0.4,0.765],[0.345,0.765]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-132', 'etage2b', '132', 'Salle électr', 'service', 0.29500, 0.69750, '[[0.27,0.665],[0.32,0.665],[0.32,0.73],[0.27,0.73]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210', 'etage2b', '210', 'Ateliers', 'atelier', 0.54723, 0.54873, '[[0.43,0.47],[0.535,0.47],[0.535,0.39],[0.6,0.39],[0.6,0.53],[0.68,0.53],[0.68,0.645],[0.43,0.645]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-130', 'etage2b', '130', 'Mezzanine', 'commun', 0.16670, 0.66306, '[[0.06,0.445],[0.27,0.398],[0.27,0.905],[0.06,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-200a', 'etage2b', '200a', 'Impression, reliure, papier', 'atelier', 0.87000, 0.45500, '[[0.81,0.39],[0.93,0.39],[0.93,0.52],[0.81,0.52]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-213', 'etage2b', '213', 'Moulage', 'atelier', 0.64000, 0.46000, '[[0.6,0.39],[0.68,0.39],[0.68,0.53],[0.6,0.53]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-131', 'etage2b', '131', 'Salle asc.', 'service', 0.29500, 0.64250, '[[0.27,0.62],[0.32,0.62],[0.32,0.665],[0.27,0.665]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-216', 'etage2b', '216', 'Wc', 'service', 0.39250, 0.49500, '[[0.38,0.47],[0.405,0.47],[0.405,0.52],[0.38,0.52]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-217', 'etage2b', '217', 'Corridor', 'service', 0.39453, 0.55264, '[[0.405,0.39],[0.43,0.39],[0.43,0.645],[0.345,0.645],[0.345,0.52],[0.405,0.52]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210C', 'etage2b', '210C', 'Joaillerie', 'atelier', 0.45500, 0.43000, '[[0.43,0.39],[0.48,0.39],[0.48,0.47],[0.43,0.47]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210D', 'etage2b', '210D', 'Plastique / hotte commmune', 'atelier', 0.50750, 0.43000, '[[0.48,0.39],[0.535,0.39],[0.535,0.47],[0.48,0.47]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-215', 'etage2b', '215', 'Wc', 'service', 0.39250, 0.43000, '[[0.38,0.39],[0.405,0.39],[0.405,0.47],[0.38,0.47]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-209', 'etage2b', '209', 'Réunion / formation', 'commun', 0.87500, 0.35250, '[[0.82,0.315],[0.93,0.315],[0.93,0.39],[0.82,0.39]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-214', 'etage2b', '214', 'Concierge', 'service', 0.36250, 0.40750, '[[0.345,0.39],[0.38,0.39],[0.38,0.425],[0.345,0.425]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-208', 'etage2b', '208', 'Entreposage membres', 'commun', 0.70750, 0.35250, '[[0.595,0.315],[0.82,0.315],[0.82,0.39],[0.595,0.39]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-256', 'etage2c', '256', 'Salle', 'service', 0.32250, 0.88250, '[[0.3,0.86],[0.345,0.86],[0.345,0.905],[0.3,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-251', 'etage2c', '251', 'Verre à chaud', 'atelier', 0.23500, 0.80250, '[[0.165,0.745],[0.305,0.745],[0.305,0.86],[0.165,0.86]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-250A', 'etage2c', '250A', 'Salon créatifs', 'commun', 0.32500, 0.70250, '[[0.305,0.645],[0.345,0.645],[0.345,0.76],[0.305,0.76]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-252', 'etage2c', '252', '3d / électronique', 'atelier', 0.11000, 0.80000, '[[0.055,0.695],[0.165,0.695],[0.165,0.905],[0.055,0.905]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-253', 'etage2c', '253', 'Wc', 'service', 0.27750, 0.69500, '[[0.25,0.645],[0.305,0.645],[0.305,0.745],[0.25,0.745]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-250', 'etage2c', '250', 'Ateliers', 'atelier', 0.22364, 0.56951, '[[0.165,0.381],[0.2,0.365],[0.2,0.445],[0.3,0.445],[0.3,0.645],[0.25,0.645],[0.25,0.745],[0.165,0.745]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-254', 'etage2c', '254', 'Verre à froid', 'atelier', 0.09411, 0.47864, '[[0.055,0.43],[0.13,0.396],[0.13,0.545],[0.055,0.545]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-255', 'etage2c', '255', 'Sandblast', 'atelier', 0.14778, 0.46669, '[[0.13,0.396],[0.165,0.381],[0.165,0.545],[0.13,0.545]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2c-250B', 'etage2c', '250B', 'Verre / néon / chalumeau', 'atelier', 0.25366, 0.39293, '[[0.2,0.365],[0.3,0.32],[0.3,0.445],[0.2,0.445]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-reserves-a', 'etage2b', null, 'Espaces réservés', 'atelier', 0.74500, 0.51750, '[[0.68,0.39],[0.81,0.39],[0.81,0.645],[0.68,0.645]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-reserves-a2', 'etage2b', null, 'Espaces réservés', 'atelier', 0.88750, 0.71000, '[[0.845,0.65],[0.93,0.65],[0.93,0.77],[0.845,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-0', 'rdc', '[[0.79,0.39],[0.93,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-1', 'rdc', '[[0.93,0.39],[0.93,0.46]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-2', 'rdc', '[[0.93,0.46],[0.855,0.46]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-3', 'rdc', '[[0.855,0.46],[0.855,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-4', 'rdc', '[[0.855,0.555],[0.79,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-5', 'rdc', '[[0.79,0.555],[0.79,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-6', 'rdc', '[[0.595,0.78],[0.79,0.78]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-7', 'rdc', '[[0.79,0.78],[0.79,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-8', 'rdc', '[[0.79,0.905],[0.595,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-9', 'rdc', '[[0.595,0.905],[0.595,0.78]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-10', 'rdc', '[[0.885,0.84],[0.92,0.84]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-11', 'rdc', '[[0.92,0.84],[0.92,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-12', 'rdc', '[[0.92,0.875],[0.885,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-13', 'rdc', '[[0.885,0.875],[0.885,0.84]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-14', 'rdc', '[[0.79,0.875],[0.835,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-15', 'rdc', '[[0.835,0.875],[0.835,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-16', 'rdc', '[[0.835,0.905],[0.79,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-17', 'rdc', '[[0.79,0.905],[0.79,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-18', 'rdc', '[[0.45,0.77],[0.595,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-19', 'rdc', '[[0.595,0.77],[0.595,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-20', 'rdc', '[[0.595,0.905],[0.45,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-21', 'rdc', '[[0.45,0.905],[0.45,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-22', 'rdc', '[[0.79,0.75],[0.885,0.75]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-23', 'rdc', '[[0.885,0.75],[0.885,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-24', 'rdc', '[[0.885,0.875],[0.79,0.875]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-25', 'rdc', '[[0.79,0.875],[0.79,0.75]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-26', 'rdc', '[[0.185,0.77],[0.225,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-27', 'rdc', '[[0.225,0.77],[0.225,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-28', 'rdc', '[[0.225,0.86],[0.185,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-29', 'rdc', '[[0.185,0.86],[0.185,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-30', 'rdc', '[[0.14,0.77],[0.185,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-31', 'rdc', '[[0.185,0.77],[0.185,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-32', 'rdc', '[[0.185,0.905],[0.14,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-33', 'rdc', '[[0.14,0.905],[0.14,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-34', 'rdc', '[[0.255,0.735],[0.315,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-35', 'rdc', '[[0.315,0.735],[0.315,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-36', 'rdc', '[[0.315,0.86],[0.255,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-37', 'rdc', '[[0.255,0.86],[0.255,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-38', 'rdc', '[[0.05,0.77],[0.14,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-39', 'rdc', '[[0.14,0.905],[0.05,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-40', 'rdc', '[[0.05,0.905],[0.05,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-41', 'rdc', '[[0.79,0.62],[0.92,0.62]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-42', 'rdc', '[[0.92,0.62],[0.92,0.84]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-43', 'rdc', '[[0.885,0.84],[0.885,0.75]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-44', 'rdc', '[[0.79,0.75],[0.79,0.62]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-45', 'rdc', '[[0.505,0.68],[0.595,0.68]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-46', 'rdc', '[[0.595,0.68],[0.595,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-47', 'rdc', '[[0.595,0.77],[0.505,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-48', 'rdc', '[[0.505,0.77],[0.505,0.68]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-49', 'rdc', '[[0.315,0.735],[0.34,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-50', 'rdc', '[[0.34,0.735],[0.34,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-51', 'rdc', '[[0.34,0.775],[0.315,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-52', 'rdc', '[[0.315,0.775],[0.315,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-53', 'rdc', '[[0.375,0.525],[0.595,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-54', 'rdc', '[[0.595,0.525],[0.595,0.68]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-55', 'rdc', '[[0.505,0.77],[0.45,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-56', 'rdc', '[[0.45,0.905],[0.345,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-57', 'rdc', '[[0.345,0.905],[0.345,0.575]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-58', 'rdc', '[[0.345,0.575],[0.375,0.575]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-59', 'rdc', '[[0.375,0.575],[0.375,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-60', 'rdc', '[[0.255,0.655],[0.34,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-61', 'rdc', '[[0.34,0.655],[0.34,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-62', 'rdc', '[[0.34,0.735],[0.255,0.735]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-63', 'rdc', '[[0.255,0.735],[0.255,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-64', 'rdc', '[[0.595,0.39],[0.79,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-65', 'rdc', '[[0.79,0.39],[0.79,0.78]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-66', 'rdc', '[[0.595,0.78],[0.595,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-67', 'rdc', '[[0.05,0.355],[0.3,0.302]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-68', 'rdc', '[[0.3,0.302],[0.3,0.53]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-69', 'rdc', '[[0.3,0.53],[0.32,0.53]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-70', 'rdc', '[[0.32,0.53],[0.32,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-71', 'rdc', '[[0.32,0.655],[0.255,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-72', 'rdc', '[[0.255,0.655],[0.255,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-73', 'rdc', '[[0.255,0.77],[0.05,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-74', 'rdc', '[[0.05,0.77],[0.05,0.355]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-75', 'rdc', '[[0.79,0.555],[0.92,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-76', 'rdc', '[[0.92,0.555],[0.92,0.62]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-77', 'rdc', '[[0.79,0.62],[0.79,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-78', 'rdc', '[[0.855,0.46],[0.92,0.46]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-79', 'rdc', '[[0.92,0.46],[0.92,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-80', 'rdc', '[[0.92,0.555],[0.855,0.555]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-81', 'rdc', '[[0.345,0.525],[0.375,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-82', 'rdc', '[[0.345,0.575],[0.345,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-83', 'rdc', '[[0.345,0.39],[0.425,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-84', 'rdc', '[[0.425,0.39],[0.425,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-85', 'rdc', '[[0.425,0.525],[0.345,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-86', 'rdc', '[[0.345,0.525],[0.345,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-87', 'rdc', '[[0.425,0.39],[0.595,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-88', 'rdc', '[[0.595,0.39],[0.595,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-89', 'rdc', '[[0.595,0.525],[0.425,0.525]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-90', 'rdc', '[[0.645,0.315],[0.93,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-91', 'rdc', '[[0.93,0.315],[0.93,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-92', 'rdc', '[[0.93,0.39],[0.645,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-93', 'rdc', '[[0.645,0.39],[0.645,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-94', 'rdc', '[[0.595,0.315],[0.645,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-95', 'rdc', '[[0.645,0.39],[0.595,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-rdc-96', 'rdc', '[[0.595,0.39],[0.595,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-97', 'etage2b', '[[0.875,0.855],[0.93,0.855]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-98', 'etage2b', '[[0.93,0.855],[0.93,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-99', 'etage2b', '[[0.93,0.905],[0.875,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-100', 'etage2b', '[[0.875,0.905],[0.875,0.855]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-101', 'etage2b', '[[0.68,0.775],[0.845,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-102', 'etage2b', '[[0.845,0.775],[0.845,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-103', 'etage2b', '[[0.845,0.905],[0.68,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-104', 'etage2b', '[[0.68,0.905],[0.68,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-105', 'etage2b', '[[0.61,0.655],[0.68,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-106', 'etage2b', '[[0.68,0.655],[0.68,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-107', 'etage2b', '[[0.68,0.905],[0.61,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-108', 'etage2b', '[[0.61,0.905],[0.61,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-109', 'etage2b', '[[0.845,0.77],[0.93,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-110', 'etage2b', '[[0.93,0.77],[0.93,0.855]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-111', 'etage2b', '[[0.93,0.855],[0.845,0.855]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-112', 'etage2b', '[[0.845,0.855],[0.845,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-113', 'etage2b', '[[0.73,0.74],[0.795,0.74]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-114', 'etage2b', '[[0.795,0.74],[0.795,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-115', 'etage2b', '[[0.795,0.775],[0.73,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-116', 'etage2b', '[[0.73,0.775],[0.73,0.74]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-117', 'etage2b', '[[0.81,0.52],[0.93,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-118', 'etage2b', '[[0.93,0.52],[0.93,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-119', 'etage2b', '[[0.93,0.645],[0.81,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-120', 'etage2b', '[[0.81,0.645],[0.81,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-121', 'etage2b', '[[0.535,0.655],[0.61,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-122', 'etage2b', '[[0.61,0.905],[0.535,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-123', 'etage2b', '[[0.535,0.905],[0.535,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-124', 'etage2b', '[[0.795,0.65],[0.835,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-125', 'etage2b', '[[0.835,0.65],[0.835,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-126', 'etage2b', '[[0.835,0.775],[0.795,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-127', 'etage2b', '[[0.795,0.775],[0.795,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-128', 'etage2b', '[[0.4,0.655],[0.535,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-129', 'etage2b', '[[0.535,0.905],[0.4,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-130', 'etage2b', '[[0.4,0.905],[0.4,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-131', 'etage2b', '[[0.68,0.7],[0.73,0.7]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-132', 'etage2b', '[[0.73,0.7],[0.73,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-133', 'etage2b', '[[0.73,0.775],[0.68,0.775]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-134', 'etage2b', '[[0.68,0.775],[0.68,0.7]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-135', 'etage2b', '[[0.345,0.81],[0.4,0.81]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-136', 'etage2b', '[[0.4,0.81],[0.4,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-137', 'etage2b', '[[0.4,0.905],[0.345,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-138', 'etage2b', '[[0.345,0.905],[0.345,0.81]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-139', 'etage2b', '[[0.73,0.65],[0.795,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-140', 'etage2b', '[[0.795,0.65],[0.795,0.74]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-141', 'etage2b', '[[0.73,0.74],[0.73,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-142', 'etage2b', '[[0.68,0.65],[0.73,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-143', 'etage2b', '[[0.73,0.65],[0.73,0.7]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-144', 'etage2b', '[[0.68,0.7],[0.68,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-145', 'etage2b', '[[0.345,0.765],[0.4,0.765]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-146', 'etage2b', '[[0.4,0.765],[0.4,0.81]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-147', 'etage2b', '[[0.345,0.81],[0.345,0.765]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-148', 'etage2b', '[[0.345,0.655],[0.4,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-149', 'etage2b', '[[0.4,0.655],[0.4,0.765]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-150', 'etage2b', '[[0.345,0.765],[0.345,0.655]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-151', 'etage2b', '[[0.27,0.665],[0.32,0.665]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-152', 'etage2b', '[[0.32,0.665],[0.32,0.73]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-153', 'etage2b', '[[0.32,0.73],[0.27,0.73]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-154', 'etage2b', '[[0.27,0.73],[0.27,0.665]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-155', 'etage2b', '[[0.43,0.47],[0.535,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-156', 'etage2b', '[[0.535,0.47],[0.535,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-157', 'etage2b', '[[0.535,0.39],[0.6,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-158', 'etage2b', '[[0.6,0.39],[0.6,0.53]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-159', 'etage2b', '[[0.6,0.53],[0.68,0.53]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-160', 'etage2b', '[[0.68,0.53],[0.68,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-161', 'etage2b', '[[0.68,0.645],[0.43,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-162', 'etage2b', '[[0.43,0.645],[0.43,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-163', 'etage2b', '[[0.06,0.445],[0.27,0.398]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-164', 'etage2b', '[[0.27,0.398],[0.27,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-165', 'etage2b', '[[0.27,0.905],[0.06,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-166', 'etage2b', '[[0.06,0.905],[0.06,0.445]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-167', 'etage2b', '[[0.81,0.39],[0.93,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-168', 'etage2b', '[[0.93,0.39],[0.93,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-169', 'etage2b', '[[0.81,0.52],[0.81,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-170', 'etage2b', '[[0.6,0.39],[0.68,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-171', 'etage2b', '[[0.68,0.39],[0.68,0.53]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-172', 'etage2b', '[[0.27,0.62],[0.32,0.62]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-173', 'etage2b', '[[0.32,0.62],[0.32,0.665]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-174', 'etage2b', '[[0.27,0.665],[0.27,0.62]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-175', 'etage2b', '[[0.38,0.47],[0.405,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-176', 'etage2b', '[[0.405,0.47],[0.405,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-177', 'etage2b', '[[0.405,0.52],[0.38,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-178', 'etage2b', '[[0.38,0.52],[0.38,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-179', 'etage2b', '[[0.405,0.39],[0.43,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-180', 'etage2b', '[[0.43,0.39],[0.43,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-181', 'etage2b', '[[0.43,0.645],[0.345,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-182', 'etage2b', '[[0.345,0.645],[0.345,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-183', 'etage2b', '[[0.345,0.52],[0.405,0.52]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-184', 'etage2b', '[[0.405,0.52],[0.405,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-185', 'etage2b', '[[0.43,0.39],[0.48,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-186', 'etage2b', '[[0.48,0.39],[0.48,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-187', 'etage2b', '[[0.48,0.47],[0.43,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-188', 'etage2b', '[[0.43,0.47],[0.43,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-189', 'etage2b', '[[0.48,0.39],[0.535,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-190', 'etage2b', '[[0.535,0.47],[0.48,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-191', 'etage2b', '[[0.38,0.39],[0.405,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-192', 'etage2b', '[[0.405,0.39],[0.405,0.47]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-193', 'etage2b', '[[0.38,0.47],[0.38,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-194', 'etage2b', '[[0.82,0.315],[0.93,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-195', 'etage2b', '[[0.93,0.315],[0.93,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-196', 'etage2b', '[[0.93,0.39],[0.82,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-197', 'etage2b', '[[0.82,0.39],[0.82,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-198', 'etage2b', '[[0.345,0.39],[0.38,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-199', 'etage2b', '[[0.38,0.39],[0.38,0.425]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-200', 'etage2b', '[[0.38,0.425],[0.345,0.425]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-201', 'etage2b', '[[0.345,0.425],[0.345,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-202', 'etage2b', '[[0.595,0.315],[0.82,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-203', 'etage2b', '[[0.82,0.39],[0.595,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-204', 'etage2b', '[[0.595,0.39],[0.595,0.315]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-205', 'etage2c', '[[0.3,0.86],[0.345,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-206', 'etage2c', '[[0.345,0.86],[0.345,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-207', 'etage2c', '[[0.345,0.905],[0.3,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-208', 'etage2c', '[[0.3,0.905],[0.3,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-209', 'etage2c', '[[0.165,0.745],[0.305,0.745]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-210', 'etage2c', '[[0.305,0.745],[0.305,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-211', 'etage2c', '[[0.305,0.86],[0.165,0.86]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-212', 'etage2c', '[[0.165,0.86],[0.165,0.745]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-213', 'etage2c', '[[0.305,0.645],[0.345,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-214', 'etage2c', '[[0.345,0.645],[0.345,0.76]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-215', 'etage2c', '[[0.345,0.76],[0.305,0.76]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-216', 'etage2c', '[[0.305,0.76],[0.305,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-217', 'etage2c', '[[0.055,0.695],[0.165,0.695]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-218', 'etage2c', '[[0.165,0.695],[0.165,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-219', 'etage2c', '[[0.165,0.905],[0.055,0.905]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-220', 'etage2c', '[[0.055,0.905],[0.055,0.695]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-221', 'etage2c', '[[0.25,0.645],[0.305,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-222', 'etage2c', '[[0.305,0.645],[0.305,0.745]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-223', 'etage2c', '[[0.305,0.745],[0.25,0.745]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-224', 'etage2c', '[[0.25,0.745],[0.25,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-225', 'etage2c', '[[0.165,0.381],[0.2,0.365]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-226', 'etage2c', '[[0.2,0.365],[0.2,0.445]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-227', 'etage2c', '[[0.2,0.445],[0.3,0.445]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-228', 'etage2c', '[[0.3,0.445],[0.3,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-229', 'etage2c', '[[0.3,0.645],[0.25,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-230', 'etage2c', '[[0.25,0.745],[0.165,0.745]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-231', 'etage2c', '[[0.165,0.745],[0.165,0.381]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-232', 'etage2c', '[[0.055,0.43],[0.13,0.396]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-233', 'etage2c', '[[0.13,0.396],[0.13,0.545]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-234', 'etage2c', '[[0.13,0.545],[0.055,0.545]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-235', 'etage2c', '[[0.055,0.545],[0.055,0.43]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-236', 'etage2c', '[[0.13,0.396],[0.165,0.381]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-237', 'etage2c', '[[0.165,0.381],[0.165,0.545]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-238', 'etage2c', '[[0.165,0.545],[0.13,0.545]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-239', 'etage2c', '[[0.2,0.365],[0.3,0.32]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2c-240', 'etage2c', '[[0.3,0.32],[0.3,0.445]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-241', 'etage2b', '[[0.68,0.39],[0.81,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-242', 'etage2b', '[[0.81,0.39],[0.81,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-243', 'etage2b', '[[0.81,0.645],[0.68,0.645]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-244', 'etage2b', '[[0.68,0.645],[0.68,0.39]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-245', 'etage2b', '[[0.845,0.65],[0.93,0.65]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-246', 'etage2b', '[[0.93,0.65],[0.93,0.77]]'::jsonb);
+insert into public.walls (id, floor_id, points) values ('w-etage2b-247', 'etage2b', '[[0.845,0.77],[0.845,0.65]]'::jsonb);

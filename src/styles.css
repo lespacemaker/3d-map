@@ -205,3 +205,21 @@ button { font: inherit; cursor: pointer; }
   .ed-tools { flex-direction: row; flex-wrap: wrap; border-right: 0; }
   .ed-inspector { border-left: 0; }
 }
+
+/* ---------- connexion organisateur */
+.gate { height: 100%; display: grid; place-items: center; background: var(--night); padding: 16px; }
+.gate-card {
+  width: min(380px, 100%); background: var(--cream); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 10px;
+  border-top: 6px solid var(--red); box-shadow: 0 12px 36px rgba(0,0,0,.45);
+}
+.gate-card h2 { margin: 0 0 4px; font-family: 'Mountains of Christmas', serif; font-size: 30px; color: var(--red); }
+.gate-card label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.gate-card input { font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid #d8c9a3; border-radius: 8px; background: #fff; }
+.gate-main { border: 0; border-radius: 10px; background: var(--red); color: #fff; font-weight: 700; padding: 11px; }
+.gate-main:disabled { opacity: .6; }
+.gate-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.gate-row button { border: 0; background: none; color: var(--ink); text-decoration: underline; padding: 4px 0; font-size: 13px; }
+.gate-msg { background: #fff3c4; padding: 8px 10px; border-radius: 8px; font-size: 13px; margin: 0; }
+.gate-note { font-size: 12px; opacity: .65; margin: 0; }
+.ed-sync { font-size: 12px; margin: 0; }
+.ed-sync-error { color: #c8102e; font-weight: 600; }

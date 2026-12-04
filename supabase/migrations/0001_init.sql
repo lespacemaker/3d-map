@@ -15,7 +15,9 @@ create table public.profiles (
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email) values (new.id, new.email);
+  -- le tout premier compte créé devient administrateur, les suivants sont gérants
+  insert into public.profiles (id, email, role)
+  values (new.id, new.email, case when exists (select 1 from public.profiles where role = 'admin') then 'manager' else 'admin' end);
   return new;
 end $$;
 
@@ -68,7 +70,7 @@ create table public.zones (
 );
 
 create table public.workshops (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   zone_id text unique references public.zones (id) on delete set null,
   name text not null,
   type text not null default 'Atelier',
@@ -79,21 +81,21 @@ create table public.workshops (
 );
 
 create table public.workshop_managers (
-  workshop_id uuid not null references public.workshops (id) on delete cascade,
+  workshop_id text not null references public.workshops (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   primary key (workshop_id, user_id)
 );
 
 create table public.workshop_photos (
   id uuid primary key default gen_random_uuid(),
-  workshop_id uuid not null references public.workshops (id) on delete cascade,
+  workshop_id text not null references public.workshops (id) on delete cascade,
   path text not null,                 -- chemin dans le bucket 'photos' : <workshop_id>/<fichier>
   caption text,
   position int not null default 0,
   created_at timestamptz not null default now()
 );
 
-create function public.manages(w uuid) returns boolean
+create function public.manages(w text) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.workshop_managers where workshop_id = w and user_id = auth.uid())
 $$;
@@ -146,5 +148,5 @@ create policy "photos : admin" on storage.objects for all
   with check (bucket_id = 'photos' and public.is_admin());
 
 create policy "photos : gérant" on storage.objects for all
-  using (bucket_id = 'photos' and public.manages(((storage.foldername(name))[1])::uuid))
-  with check (bucket_id = 'photos' and public.manages(((storage.foldername(name))[1])::uuid));
+  using (bucket_id = 'photos' and public.manages((storage.foldername(name))[1]))
+  with check (bucket_id = 'photos' and public.manages((storage.foldername(name))[1]));

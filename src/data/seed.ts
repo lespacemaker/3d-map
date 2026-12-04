@@ -1,8 +1,8 @@
-import rooms from './rooms.json'
-import type { Floor, MapData, Wall, Zone, ZoneCategory } from '../types'
-import { centroid, EXTRA_ROOMS, ROOM_SHAPES } from './building'
+import rooms from './rooms.json' with { type: 'json' }
+import type { Floor, MapData, Wall, Zone, ZoneCategory } from '../types.ts'
+import { centroid, EXTRA_ROOMS, ROOM_SHAPES } from './building.ts'
 
-const base = import.meta.env.BASE_URL
+const base = import.meta.env?.BASE_URL ?? '/'
 
 /** Plans extraits du jeu de plans d'architecte (directive 11, mai 2026). */
 export const demoFloors: Floor[] = [

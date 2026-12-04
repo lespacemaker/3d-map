@@ -8,6 +8,8 @@ import FloorSwitcher from './components/FloorSwitcher'
 import ZonePanel from './components/ZonePanel'
 import Legend from './components/Legend'
 import Editor from './editor/Editor'
+import AdminGate from './editor/AdminGate'
+import { startSync } from './lib/sync'
 
 /** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
 export type FloorView = 'out' | 'all' | string
@@ -35,6 +37,7 @@ export default function App() {
     loadMapData().then((d) => {
       setOriginal(d)
       initStore(d)
+      startSync(d)
     })
   }, [])
 
@@ -57,7 +60,12 @@ export default function App() {
   if (!data || !original) return <div className="loading">🎄 Chargement de la carte…</div>
 
   if (hash === '#organisateur') {
-    return <Editor data={data} original={original} onExit={() => { location.hash = ''; if (view === 'out') setView('rdc') }} />
+    const exit = () => { location.hash = ''; if (view === 'out') setView('rdc') }
+    return (
+      <AdminGate onExit={exit} enabled={data.source === 'supabase'}>
+        <Editor data={data} original={original} onExit={exit} />
+      </AdminGate>
+    )
   }
 
   return (

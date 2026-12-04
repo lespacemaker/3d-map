@@ -6,6 +6,8 @@ import {
   addWall, addZone, beginGesture, canRedo, canUndo, newId, redo, removeWall, removeZone, resetDraft, undo, updateWall, updateZone,
 } from '../lib/store'
 import { distToSegment, polylineLength, snapPoint, toM, toNorm } from './snap'
+import { useSyncStatus } from '../lib/sync'
+import { supabase } from '../lib/supabase'
 
 type Tool = 'select' | 'wall' | 'zone'
 type Selection = { kind: 'wall' | 'zone'; id: string } | null
@@ -37,6 +39,7 @@ export default function Editor({ data, original, onExit }: Props) {
   const [showPlan, setShowPlan] = useState(true)
   const [view, setView] = useState({ s: 1, tx: 0, ty: 0 })
   const [confirmReset, setConfirmReset] = useState(false)
+  const sync = useSyncStatus()
   const drag = useRef<Drag>(null)
   const svg = useRef<SVGSVGElement>(null)
   const layer = useRef<SVGGElement>(null)
@@ -364,10 +367,13 @@ export default function Editor({ data, original, onExit }: Props) {
             {data.source === 'demo' ? (
               <p className="ed-muted">💾 Mode démo : les changements sont gardés dans ce navigateur. Ils iront dans Supabase dès qu'il sera branché.</p>
             ) : (
-              <p className="ed-muted">☁️ Enregistré dans Supabase.</p>
+              <p className={`ed-sync ed-sync-${sync.split(':')[0]}`}>
+                {sync === 'saving' ? '⏳ Enregistrement…' : sync.startsWith('error') ? `⚠️ Pas enregistré : ${sync.slice(6)}` : '☁️ Enregistré pour tout le monde.'}
+              </p>
             )}
             <button className="ed-small" onClick={exportJson}>Exporter (JSON)</button>
-            {!confirmReset ? (
+            {supabase && <button className="ed-small" onClick={() => supabase!.auth.signOut()}>Se déconnecter</button>}
+            {data.source === 'demo' && (!confirmReset ? (
               <button className="ed-small" onClick={() => setConfirmReset(true)}>Revenir au plan d'origine…</button>
             ) : (
               <div className="ed-confirm">
@@ -375,7 +381,7 @@ export default function Editor({ data, original, onExit }: Props) {
                 <button className="ed-danger" onClick={() => { resetDraft(original); setConfirmReset(false); setSel(null) }}>Oui, effacer</button>
                 <button className="ed-small" onClick={() => setConfirmReset(false)}>Non</button>
               </div>
-            )}
+            ))}
           </div>
         </aside>
       </div>

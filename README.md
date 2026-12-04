@@ -18,13 +18,17 @@ npm run dev
 Sans configuration, la carte tourne sur les **données de démo** : les 3 plans et les 62 locaux
 extraits du jeu de plans d'architecte (directive 11, mai 2026). Aucune donnée d'occupation n'est incluse.
 
-## Brancher Supabase
+## Supabase
 
-1. Créer un projet sur [supabase.com](https://supabase.com) (free tier).
-2. Dans *SQL Editor*, exécuter `supabase/migrations/0001_init.sql`, `0002_walls.sql`, puis `supabase/seed.sql`.
-3. Dans *Storage > plans*, uploader `public/plans/rdc.webp`, `etage2b.webp`, `etage2c.webp`.
-4. Copier `.env.example` en `.env.local` et y mettre l'URL et la clé `anon` du projet.
-5. Pour devenir admin : `update profiles set role = 'admin' where email = '…';`
+Le projet est déjà configuré dans `.env.production` (URL et clé *publishable*, publiques par conception).
+
+1. Dans *SQL Editor*, coller tout `supabase/setup.sql` puis *Run* : tables, règles d'accès, plans d'origine, locaux et murs.
+2. Ouvrir la carte, cliquer sur « Organisateur » et **créer le premier compte** : il devient administrateur.
+   Les comptes suivants sont « gérants » ; un admin peut changer un rôle dans la table `profiles`.
+3. *Authentication > URL Configuration* : mettre l'adresse du site en ligne comme *Site URL*.
+
+Si Supabase est injoignable, la carte retombe sur les données de démo.
+`node --experimental-strip-types scripts/seed-sql.ts` régénère `supabase/setup.sql`.
 
 ## Structure
 
@@ -35,7 +39,8 @@ extraits du jeu de plans d'architecte (directive 11, mai 2026). Aucune donnée d
 | `src/lib` | Client Supabase et chargement des données (repli sur la démo) |
 | `src/data` | Données de démo extraites du PDF |
 | `supabase` | Schéma, règles d'accès (RLS) et données initiales |
-| `scripts` | `seed-sql.mjs` régénère `supabase/seed.sql` |
+| `src/editor` | Éditeur organisateur, connexion admin |
+| `scripts` | `seed-sql.ts` régénère `supabase/setup.sql` |
 
 Les positions des zones sont stockées en coordonnées normalisées (0 à 1) sur l'image du plan :
 un nouveau plan au même cadrage garde toutes les zones en place.

@@ -2,6 +2,12 @@ import { demoData } from '../data/seed'
 import type { MapData, Wall, Zone } from '../types'
 import { supabase } from './supabase'
 
+/** Les plans d'origine sont livrés avec le site (« bundled:rdc.webp ») ; les plans uploadés sont dans le bucket « plans ». */
+export function planUrl(path: string) {
+  if (path.startsWith('bundled:')) return `${import.meta.env.BASE_URL}plans/${path.slice(8)}`
+  return supabase!.storage.from('plans').getPublicUrl(path).data.publicUrl
+}
+
 export async function loadMapData(): Promise<MapData> {
   if (!supabase) return demoData
 
@@ -51,7 +57,7 @@ export async function loadMapData(): Promise<MapData> {
       id: f.id,
       name: f.name,
       level: f.level,
-      planUrl: supabase!.storage.from('plans').getPublicUrl(f.plan_path).data.publicUrl,
+      planUrl: planUrl(f.plan_path),
       aspect: f.plan_aspect,
     })),
     zones,

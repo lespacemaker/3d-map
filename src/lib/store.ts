@@ -95,6 +95,13 @@ export function resetDraft(original: MapData) {
 export const canUndo = () => past.length > 0
 export const canRedo = () => future.length > 0
 
+/** Abonnement hors React (synchronisation avec Supabase). */
+export function subscribe(l: () => void) {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+export const getData = () => data
+
 export function useMapData() {
   return useSyncExternalStore(
     (l) => {
