@@ -92,6 +92,13 @@ export function resetDraft(original: MapData) {
   emit()
 }
 
+/** Remplace un étage (nouveau plan, calage) : pas d'annulation, c'est enregistré à part. */
+export function setFloor(f: MapData['floors'][number]) {
+  if (!data) return
+  data = { ...data, floors: data.floors.map((x) => (x.id === f.id ? f : x)) }
+  emit()
+}
+
 export const canUndo = () => past.length > 0
 export const canRedo = () => future.length > 0
 

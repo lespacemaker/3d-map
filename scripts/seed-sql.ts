@@ -9,7 +9,22 @@ const j = (v: unknown) => (v === undefined ? 'null' : `${q(JSON.stringify(v))}::
 const out: string[] = []
 const mig = (f: string) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8')
 out.push('-- LESPACEMAKER · installation complète : coller tout ce fichier dans Supabase > SQL Editor, puis Run.')
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'))
+out.push(`
+-- Remise à zéro : le script peut être relancé sans erreur (il recrée tout).
+drop trigger if exists on_auth_user_created on auth.users;
+drop view if exists public.floors_public;
+drop table if exists public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
+  public.zones, public.plan_versions, public.floors, public.profiles cascade;
+drop function if exists public.handle_new_user() cascade;
+drop function if exists public.is_admin() cascade;
+drop function if exists public.manages(text) cascade;
+drop function if exists public.manages(uuid) cascade;
+drop function if exists public.activate_plan(uuid) cascade;
+drop policy if exists "plans : admin" on storage.objects;
+drop policy if exists "photos : admin" on storage.objects;
+drop policy if exists "photos : gérant" on storage.objects;
+`)
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'))
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()

@@ -131,9 +131,9 @@ create policy "soi-même" on public.workshop_managers for select using (user_id 
 
 -- Les gérants modifient la fiche et les photos de leur atelier
 create policy "gérant" on public.workshops for update using (public.manages(id)) with check (public.manages(id));
-create policy "gérant" on public.workshop_photos for insert with check (public.manages(workshop_id));
-create policy "gérant" on public.workshop_photos for update using (public.manages(workshop_id));
-create policy "gérant" on public.workshop_photos for delete using (public.manages(workshop_id));
+create policy "gérant : ajout" on public.workshop_photos for insert with check (public.manages(workshop_id));
+create policy "gérant : modification" on public.workshop_photos for update using (public.manages(workshop_id));
+create policy "gérant : suppression" on public.workshop_photos for delete using (public.manages(workshop_id));
 
 -- ---------------------------------------------------------------- Stockage
 insert into storage.buckets (id, name, public) values ('plans', 'plans', true), ('photos', 'photos', true)

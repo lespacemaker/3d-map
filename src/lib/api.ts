@@ -59,6 +59,8 @@ export async function loadMapData(): Promise<MapData> {
       level: f.level,
       planUrl: planUrl(f.plan_path),
       aspect: f.plan_aspect,
+      planRect: f.plan_rect ?? undefined,
+      planId: f.plan_id ?? undefined,
     })),
     zones,
     walls: (wallsRes.data ?? []).map((w: any): Wall => ({ id: w.id, floorId: w.floor_id, points: w.points })),

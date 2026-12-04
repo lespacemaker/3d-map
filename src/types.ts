@@ -9,6 +9,10 @@ export interface Floor {
   planUrl: string
   /** Ratio largeur / hauteur de l'image du plan */
   aspect: number
+  /** Rectangle couvert par l'image dans le cadrage commun [x0, y0, x1, y1] (0..1) */
+  planRect?: [number, number, number, number]
+  /** Version de plan active (Supabase) */
+  planId?: string
 }
 
 export interface Photo {

@@ -223,3 +223,13 @@ button { font: inherit; cursor: pointer; }
 .gate-note { font-size: 12px; opacity: .65; margin: 0; }
 .ed-sync { font-size: 12px; margin: 0; }
 .ed-sync-error { color: #c8102e; font-weight: 600; }
+.ed-plan { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #d8c9a3; display: flex; flex-direction: column; gap: 6px; }
+.ed-file { position: relative; display: block; text-align: center; border: 2px dashed var(--gold); border-radius: 10px; padding: 10px; font-weight: 700; cursor: pointer; background: #fff; }
+.ed-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ed-note { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #d8c9a3; border-radius: 8px; }
+.ed-cal { display: flex; flex-direction: column; gap: 4px; }
+.ed-cal label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; }
+.ed-cal input[type=range] { accent-color: var(--red); }
+.ed-versions { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ed-versions li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ed-versions strong { color: var(--green); }

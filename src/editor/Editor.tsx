@@ -8,6 +8,8 @@ import {
 import { distToSegment, polylineLength, snapPoint, toM, toNorm } from './snap'
 import { useSyncStatus } from '../lib/sync'
 import { supabase } from '../lib/supabase'
+import PlanPanel from './PlanPanel'
+import type { Rect } from '../lib/plans'
 
 type Tool = 'select' | 'wall' | 'zone'
 type Selection = { kind: 'wall' | 'zone'; id: string } | null
@@ -45,6 +47,8 @@ export default function Editor({ data, original, onExit }: Props) {
   const layer = useRef<SVGGElement>(null)
 
   const floor = data.floors.find((f) => f.id === floorId)
+  const [rect, setRect] = useState<Rect>(floor?.planRect ?? [0, 0, 1, 1])
+  useEffect(() => setRect(floor?.planRect ?? [0, 0, 1, 1]), [floor?.planRect, floorId])
   const walls = useMemo(() => data.walls.filter((w) => w.floorId === floorId), [data.walls, floorId])
   const zones = useMemo(() => data.zones.filter((z) => z.floorId === floorId), [data.zones, floorId])
   const footprints = (FLOOR_GEOMETRY[floorId]?.footprints ?? []).map((fp) => fp.map(toM))
@@ -301,7 +305,7 @@ export default function Editor({ data, original, onExit }: Props) {
           >
             <g ref={layer} transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
               <rect x={0} y={0} width={FRAME_W} height={FRAME_D} fill="#fffdf7" />
-              {showPlan && floor && <image href={floor.planUrl} x={0} y={0} width={FRAME_W} height={FRAME_D} opacity={0.55} preserveAspectRatio="none" />}
+              {showPlan && floor && <image href={floor.planUrl} x={rect[0] * FRAME_W} y={rect[1] * FRAME_D} width={(rect[2] - rect[0]) * FRAME_W} height={(rect[3] - rect[1]) * FRAME_D} opacity={0.55} preserveAspectRatio="none" />}
               {footprints.map((fp, i) => (
                 <polygon key={i} points={fp.map((p) => p.join(',')).join(' ')} fill="none" stroke="#8a2232" strokeWidth={0.3} />
               ))}
@@ -361,6 +365,7 @@ export default function Editor({ data, original, onExit }: Props) {
               <p>{walls.length} murs · {zones.length} locaux</p>
               <p className="ed-muted">{HELP[tool]}</p>
               <p className="ed-muted">Raccourcis : V choisir, M mur, L local, Suppr effacer, Ctrl+Z annuler.</p>
+              {floor && <PlanPanel floor={floor} rect={rect} onRect={setRect} />}
             </div>
           )}
           <div className="ed-footer">

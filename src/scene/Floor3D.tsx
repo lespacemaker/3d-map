@@ -41,12 +41,12 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   const mats = useMemo(() => {
     texture.colorSpace = THREE.SRGBColorSpace
     texture.anisotropy = 8
-    const plan = createPlanMaterial(texture)
+    const plan = createPlanMaterial(texture, floor.planRect)
     const side = new THREE.MeshStandardMaterial({ color: '#d9d2c3', transparent: true })
     const wall = new THREE.MeshStandardMaterial({ color: '#fbf7ee', roughness: 0.9, transparent: true })
     const outer = new THREE.MeshStandardMaterial({ color: '#8a2232', roughness: 0.8, transparent: true })
     return { plan, side, wall, outer }
-  }, [texture])
+  }, [texture, floor.planRect])
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats])
 
   // ---------------------------------------------------------------- géométries

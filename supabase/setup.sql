@@ -1,4 +1,19 @@
 -- LESPACEMAKER · installation complète : coller tout ce fichier dans Supabase > SQL Editor, puis Run.
+
+-- Remise à zéro : le script peut être relancé sans erreur (il recrée tout).
+drop trigger if exists on_auth_user_created on auth.users;
+drop view if exists public.floors_public;
+drop table if exists public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
+  public.zones, public.plan_versions, public.floors, public.profiles cascade;
+drop function if exists public.handle_new_user() cascade;
+drop function if exists public.is_admin() cascade;
+drop function if exists public.manages(text) cascade;
+drop function if exists public.manages(uuid) cascade;
+drop function if exists public.activate_plan(uuid) cascade;
+drop policy if exists "plans : admin" on storage.objects;
+drop policy if exists "photos : admin" on storage.objects;
+drop policy if exists "photos : gérant" on storage.objects;
+
 -- LESPACEMAKER · carte des ateliers
 -- Schéma initial : étages, versions de plan, zones, ateliers, gérants, photos.
 -- À exécuter dans Supabase > SQL Editor (ou via `supabase db push`).
@@ -132,9 +147,9 @@ create policy "soi-même" on public.workshop_managers for select using (user_id 
 
 -- Les gérants modifient la fiche et les photos de leur atelier
 create policy "gérant" on public.workshops for update using (public.manages(id)) with check (public.manages(id));
-create policy "gérant" on public.workshop_photos for insert with check (public.manages(workshop_id));
-create policy "gérant" on public.workshop_photos for update using (public.manages(workshop_id));
-create policy "gérant" on public.workshop_photos for delete using (public.manages(workshop_id));
+create policy "gérant : ajout" on public.workshop_photos for insert with check (public.manages(workshop_id));
+create policy "gérant : modification" on public.workshop_photos for update using (public.manages(workshop_id));
+create policy "gérant : suppression" on public.workshop_photos for delete using (public.manages(workshop_id));
 
 -- ---------------------------------------------------------------- Stockage
 insert into storage.buckets (id, name, public) values ('plans', 'plans', true), ('photos', 'photos', true)
@@ -163,6 +178,25 @@ alter table public.walls enable row level security;
 create policy "lecture publique" on public.walls for select using (true);
 create policy "admin" on public.walls for all using (public.is_admin()) with check (public.is_admin());
 
+
+-- Calage des plans uploadés et activation d'une version.
+-- rect = [x0, y0, x1, y1] : rectangle couvert par l'image dans le cadrage commun des plans (0..1).
+alter table public.plan_versions add column if not exists rect jsonb not null default '[0, 0, 1, 1]'::jsonb;
+
+create or replace view public.floors_public with (security_invoker = true) as
+  select f.id, f.name, f.level, p.path as plan_path, p.aspect as plan_aspect, p.id as plan_id, p.rect as plan_rect
+  from public.floors f
+  join public.plan_versions p on p.floor_id = f.id and p.is_active;
+
+-- Rend une version active (et désactive l'ancienne) en une seule opération. Réservé aux admins par RLS.
+create or replace function public.activate_plan(v uuid) returns void
+language plpgsql as $$
+declare f text;
+begin
+  select floor_id into f from public.plan_versions where id = v;
+  update public.plan_versions set is_active = false where floor_id = f and is_active and id <> v;
+  update public.plan_versions set is_active = true where id = v;
+end $$;
 
 
 -- ---------------------------------------------------------------- Données de départ
