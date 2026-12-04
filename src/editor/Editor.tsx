@@ -9,6 +9,7 @@ import { distToSegment, polylineLength, snapPoint, toM, toNorm } from './snap'
 import { useSyncStatus } from '../lib/sync'
 import { supabase } from '../lib/supabase'
 import PlanPanel from './PlanPanel'
+import Managers from './Managers'
 import type { Rect } from '../lib/plans'
 
 type Tool = 'select' | 'wall' | 'zone'
@@ -350,7 +351,7 @@ export default function Editor({ data, original, onExit }: Props) {
         </div>
 
         <aside className="ed-inspector">
-          {selectedZone && <ZoneForm zone={selectedZone} onDelete={() => { removeZone(selectedZone.id); setSel(null) }} />}
+          {selectedZone && <ZoneForm zone={selectedZone} online={data.source === 'supabase'} onDelete={() => { removeZone(selectedZone.id); setSel(null) }} />}
           {selectedWall && (
             <div>
               <h3>Mur</h3>
@@ -408,7 +409,7 @@ function inside(p: Pt, poly: Pt[]) {
   return c
 }
 
-function ZoneForm({ zone, onDelete }: { zone: Zone; onDelete: () => void }) {
+function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onDelete: () => void }) {
   const w = zone.workshop
   const setWorkshop = (patch: Partial<NonNullable<Zone['workshop']>>) => {
     const base = w ?? { id: `atelier-${zone.id}`, name: '', type: 'Atelier', photos: [] }
@@ -429,7 +430,9 @@ function ZoneForm({ zone, onDelete }: { zone: Zone; onDelete: () => void }) {
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
       <label>Spécialité<input value={w?.type ?? ''} placeholder="ex. Ébénisterie" onChange={(e) => setWorkshop({ type: e.target.value })} /></label>
       <label>Description<textarea rows={3} value={w?.description ?? ''} onChange={(e) => setWorkshop({ description: e.target.value })} /></label>
-      <p className="ed-muted">Le gérant de l'atelier et ses photos se brancheront avec Supabase.</p>
+      <label>Site web<input value={w?.website ?? ''} onChange={(e) => setWorkshop({ website: e.target.value || undefined })} /></label>
+      <label>Instagram<input value={w?.instagram ?? ''} placeholder="@atelier" onChange={(e) => setWorkshop({ instagram: e.target.value || undefined })} /></label>
+      {w && (online ? <Managers workshopId={w.id} /> : <p className="ed-muted">Les gérants se gèrent une fois Supabase branché.</p>)}
       <button type="button" className="ed-danger" onClick={onDelete}>Supprimer le local</button>
     </form>
   )

@@ -9,6 +9,7 @@ import ZonePanel from './components/ZonePanel'
 import Legend from './components/Legend'
 import Editor from './editor/Editor'
 import AdminGate from './editor/AdminGate'
+import ManagerPage from './manager/ManagerPage'
 import { startSync } from './lib/sync'
 
 /** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
@@ -58,6 +59,8 @@ export default function App() {
   }
 
   if (!data || !original) return <div className="loading">🎄 Chargement de la carte…</div>
+
+  if (hash === '#atelier') return <ManagerPage onExit={() => { location.hash = '' }} />
 
   if (hash === '#organisateur') {
     const exit = () => { location.hash = ''; if (view === 'out') setView('rdc') }

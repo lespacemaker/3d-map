@@ -28,6 +28,7 @@ export default function Header({ zones, floors, onPick, demo }: Props) {
         <div className="brand-sub">✦ Carte des ateliers · Édition de Noël ✦</div>
         <div className="brand-row">
           {demo && <span className="demo-badge">Données de démo</span>}
+          <a className="admin-link" href="#atelier">🎨 Mon atelier</a>
           <a className="admin-link" href="#organisateur">✏️ Organisateur</a>
         </div>
       </div>

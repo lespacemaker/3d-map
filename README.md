@@ -5,8 +5,8 @@ Carte 3D interactive des ateliers de LESPACEMAKER, inspirée de
 
 - **Vue publique** : le 2875 rue Hochelaga en 3D (Three.js) avec ses abords (rue Hochelaga, stationnement, voies ferrées, rue Wurtele), puis chaque étage avec ses locaux en volume, recherche, fiche de chaque local, thème de Noël (neige, guirlandes, sapin, couronnes).
 - Les contours des locaux sont relevés à la main sur les plans d'architecte : `src/data/building.ts`.
-- **Vue organisateur** (`#organisateur`) : éditeur 2D par étage pour dessiner, déplacer et supprimer les murs et les locaux (aimantation, angles droits, annuler/rétablir), et renseigner l'atelier de chaque local. En mode démo, les changements restent dans le navigateur. *À venir : connexion admin, upload des plans, gérants.*
-- **Vue gérant** *(étape 3)* : chaque gérant modifie la fiche et les photos de son atelier.
+- **Vue organisateur** (`#organisateur`) : éditeur 2D par étage pour dessiner, déplacer et supprimer les murs et les locaux (aimantation, angles droits, annuler/rétablir), et renseigner l'atelier de chaque local. En mode démo, les changements restent dans le navigateur. Connexion admin, upload et calage des plans avec historique, et choix des gérants de chaque atelier (par courriel).
+- **Vue gérant** (`#atelier`, bouton « 🎨 Mon atelier ») : chaque gérant modifie la présentation, les liens et les photos des ateliers qu'on lui a confiés. Les photos sont réduites à 1600 px avant l'envoi.
 
 ## Démarrer
 
@@ -26,6 +26,11 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 2. Ouvrir la carte, cliquer sur « Organisateur » et **créer le premier compte** : il devient administrateur.
    Les comptes suivants sont « gérants » ; un admin peut changer un rôle dans la table `profiles`.
 3. *Authentication > URL Configuration* : mettre l'adresse du site en ligne comme *Site URL*.
+4. Base déjà installée avant l'espace gérant : exécuter seulement `supabase/migrations/0005_managers.sql`
+   (ne pas relancer `setup.sql`, qui remet tout à zéro, comptes compris).
+
+**Donner un atelier à un gérant** : dans l'éditeur, sélectionner le local, remplir le nom de l'atelier, puis ajouter
+le courriel du gérant. S'il n'a pas encore de compte, l'invitation s'applique quand il s'inscrit dans « Mon atelier ».
 
 Si Supabase est injoignable, la carte retombe sur les données de démo.
 `node --experimental-strip-types scripts/seed-sql.ts` régénère `supabase/setup.sql`.
@@ -39,7 +44,9 @@ Si Supabase est injoignable, la carte retombe sur les données de démo.
 | `src/lib` | Client Supabase et chargement des données (repli sur la démo) |
 | `src/data` | Données de démo extraites du PDF |
 | `supabase` | Schéma, règles d'accès (RLS) et données initiales |
-| `src/editor` | Éditeur organisateur, connexion admin |
+| `src/editor` | Éditeur organisateur, gérants de chaque atelier |
+| `src/manager` | Espace gérant : fiche et photos de l'atelier |
+| `src/auth` | Connexion, inscription, mot de passe oublié |
 | `scripts` | `seed-sql.ts` régénère `supabase/setup.sql` |
 
 Les positions des zones sont stockées en coordonnées normalisées (0 à 1) sur l'image du plan :
