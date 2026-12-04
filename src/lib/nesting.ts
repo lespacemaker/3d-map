@@ -1,4 +1,4 @@
-import type { Zone } from '../types'
+import type { Zone } from '../types.ts'
 
 type P = [number, number]
 
