@@ -24,7 +24,7 @@ drop policy if exists "plans : admin" on storage.objects;
 drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'))
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'))
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
