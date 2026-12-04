@@ -1,5 +1,5 @@
 import rooms from './rooms.json'
-import type { Floor, MapData, Zone, ZoneCategory } from '../types'
+import type { Floor, MapData, Wall, Zone, ZoneCategory } from '../types'
 import { centroid, EXTRA_ROOMS, ROOM_SHAPES } from './building'
 
 const base = import.meta.env.BASE_URL
@@ -53,4 +53,25 @@ const extras: Zone[] = EXTRA_ROOMS.map((e) => {
 
 export const demoZones: Zone[] = [...fromPlan, ...extras]
 
-export const demoData: MapData = { floors: demoFloors, zones: demoZones, source: 'demo' }
+/** Murs de départ : les côtés des locaux relevés, sans doublons. */
+function wallsFromRooms(zones: Zone[]): Wall[] {
+  const seen = new Set<string>()
+  const out: Wall[] = []
+  const k = ([x, y]: [number, number]) => `${x.toFixed(4)},${y.toFixed(4)}`
+  for (const z of zones) {
+    const p = z.polygon
+    if (!p) continue
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length]
+      const key = [k(a), k(b)].sort().join('|') + z.floorId
+      if (seen.has(key)) return
+      seen.add(key)
+      out.push({ id: `w-${z.floorId}-${out.length}`, floorId: z.floorId, points: [a, b] })
+    })
+  }
+  return out
+}
+
+export const demoWalls: Wall[] = wallsFromRooms(demoZones)
+
+export const demoData: MapData = { floors: demoFloors, zones: demoZones, walls: demoWalls, source: 'demo' }

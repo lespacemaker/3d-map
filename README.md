@@ -5,7 +5,7 @@ Carte 3D interactive des ateliers de LESPACEMAKER, inspirée de
 
 - **Vue publique** : le 2875 rue Hochelaga en 3D (Three.js) avec ses abords (rue Hochelaga, stationnement, voies ferrées, rue Wurtele), puis chaque étage avec ses locaux en volume, recherche, fiche de chaque local, thème de Noël (neige, guirlandes, sapin, couronnes).
 - Les contours des locaux sont relevés à la main sur les plans d'architecte : `src/data/building.ts`.
-- **Vue organisateur** *(étape 2)* : upload et historique des plans, dessin des zones en 2D, attribution des ateliers aux gérants.
+- **Vue organisateur** (`#organisateur`) : éditeur 2D par étage pour dessiner, déplacer et supprimer les murs et les locaux (aimantation, angles droits, annuler/rétablir), et renseigner l'atelier de chaque local. En mode démo, les changements restent dans le navigateur. *À venir : connexion admin, upload des plans, gérants.*
 - **Vue gérant** *(étape 3)* : chaque gérant modifie la fiche et les photos de son atelier.
 
 ## Démarrer
@@ -21,7 +21,7 @@ extraits du jeu de plans d'architecte (directive 11, mai 2026). Aucune donnée d
 ## Brancher Supabase
 
 1. Créer un projet sur [supabase.com](https://supabase.com) (free tier).
-2. Dans *SQL Editor*, exécuter `supabase/migrations/0001_init.sql`, puis `supabase/seed.sql`.
+2. Dans *SQL Editor*, exécuter `supabase/migrations/0001_init.sql`, `0002_walls.sql`, puis `supabase/seed.sql`.
 3. Dans *Storage > plans*, uploader `public/plans/rdc.webp`, `etage2b.webp`, `etage2c.webp`.
 4. Copier `.env.example` en `.env.local` et y mettre l'URL et la clé `anon` du projet.
 5. Pour devenir admin : `update profiles set role = 'admin' where email = '…';`

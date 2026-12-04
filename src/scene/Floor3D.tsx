@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import type { Floor, Zone } from '../types'
+import type { Floor, Wall, Zone } from '../types'
 import { FLOOR_GEOMETRY, toWorld, type FloorGeometry } from '../data/building'
 import { CATEGORY } from '../theme'
 import { createPlanMaterial } from './planMaterial'
@@ -16,8 +16,10 @@ interface Props {
   zones: Zone[]
   /** Locaux qui affichent une étiquette */
   labelled: Set<string>
+  /** Murs intérieurs de l'étage */
+  walls: Wall[]
   /** Afficher les cloisons et murs extérieurs */
-  walls: boolean
+  showWalls: boolean
   y: number
   state: FloorState
   stacked: boolean
@@ -30,7 +32,7 @@ const SLAB = 0.35
 const FULL_FRAME: FloorGeometry = { elevation: 0, height: 3.6, footprints: [[[0.03, 0.25], [0.97, 0.25], [0.97, 0.95], [0.03, 0.95]]] }
 
 /** Un étage : dalle avec le plan, locaux colorés et cloisonnés, étiquettes. */
-export default function Floor3D({ floor, zones, labelled, walls, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
+export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
   const geom = FLOOR_GEOMETRY[floor.id] ?? FULL_FRAME
   const texture = useLoader(THREE.TextureLoader, floor.planUrl)
   const [hovered, setHovered] = useState<string | null>(null)
@@ -57,7 +59,7 @@ export default function Floor3D({ floor, zones, labelled, walls, y, state, stack
     [geom],
   )
   const rooms = useMemo(() => zones.filter((z) => z.polygon && z.polygon.length >= 3), [zones])
-  const innerWalls = useMemo(() => (rooms.length ? wallsGeometry(rooms.map((z) => z.polygon!), 1.1, 0.12) : null), [rooms])
+  const innerWalls = useMemo(() => (walls.length ? wallsGeometry(walls.map((w) => w.points), 1.1, 0.12, false) : null), [walls])
   const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
   const roomGeoms = useMemo(() => new Map(rooms.map((z) => [z.id, new THREE.ShapeGeometry(shapeFrom(z.polygon!))])), [rooms])
   const rings = useMemo(() => geom.footprints.map((fp) => fp.map(toWorld)), [geom])
@@ -132,8 +134,8 @@ export default function Floor3D({ floor, zones, labelled, walls, y, state, stack
           onPointerOut={stacked ? hover(null) : undefined}
         />
       ))}
-      <mesh geometry={outerWalls} material={mats.outer} castShadow visible={walls} />
-      {innerWalls && <mesh geometry={innerWalls} material={mats.wall} castShadow visible={walls} />}
+      <mesh geometry={outerWalls} material={mats.outer} castShadow visible={showWalls} />
+      {innerWalls && <mesh geometry={innerWalls} material={mats.wall} castShadow visible={showWalls} />}
       {rooms.map((z) => (
         <mesh
           key={z.id}
@@ -160,7 +162,7 @@ export default function Floor3D({ floor, zones, labelled, walls, y, state, stack
         </mesh>
       ))}
       {rings.map((ring, i) => (
-        <Garland key={i} ring={ring} y={walls ? 1.55 : 0.15} spacing={1.4} size={0.13} opacity={opacity} />
+        <Garland key={i} ring={ring} y={showWalls ? 1.55 : 0.15} spacing={1.4} size={0.13} opacity={opacity} />
       ))}
 
       {stacked && state !== 'hidden' && (

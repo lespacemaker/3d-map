@@ -1,30 +1,49 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadMapData } from './lib/api'
+import { initStore, useMapData } from './lib/store'
 import type { MapData, Zone } from './types'
 import MapScene from './scene/MapScene'
 import Header from './components/Header'
 import FloorSwitcher from './components/FloorSwitcher'
 import ZonePanel from './components/ZonePanel'
 import Legend from './components/Legend'
+import Editor from './editor/Editor'
 
 /** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
 export type FloorView = 'out' | 'all' | string
 
+const useHash = () => {
+  const [hash, setHash] = useState(() => location.hash)
+  useEffect(() => {
+    const on = () => setHash(location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  return hash
+}
+
 export default function App() {
-  const [data, setData] = useState<MapData | null>(null)
+  const [original, setOriginal] = useState<MapData | null>(null)
+  const data = useMapData()
+  const hash = useHash()
   const [view, setView] = useState<FloorView>('out')
   const [selected, setSelected] = useState<Zone | null>(null)
   const [showServices, setShowServices] = useState(false)
-  const [walls, setWalls] = useState(true)
+  const [showWalls, setShowWalls] = useState(true)
 
   useEffect(() => {
-    loadMapData().then(setData)
+    loadMapData().then((d) => {
+      setOriginal(d)
+      initStore(d)
+    })
   }, [])
 
   const labelled = useMemo(
     () => new Set((data?.zones ?? []).filter((z) => showServices || z.category !== 'service').map((z) => z.id)),
     [data, showServices],
   )
+  // garder la fiche ouverte à jour si le local a été modifié
+  const current = selected && data ? data.zones.find((z) => z.id === selected.id) ?? null : null
 
   const selectZone = (z: Zone | null) => {
     setSelected(z)
@@ -35,11 +54,25 @@ export default function App() {
     setSelected(null)
   }
 
-  if (!data) return <div className="loading">🎄 Chargement de la carte…</div>
+  if (!data || !original) return <div className="loading">🎄 Chargement de la carte…</div>
+
+  if (hash === '#organisateur') {
+    return <Editor data={data} original={original} onExit={() => { location.hash = ''; if (view === 'out') setView('rdc') }} />
+  }
 
   return (
     <div className="app">
-      <MapScene floors={data.floors} zones={data.zones} labelled={labelled} walls={walls} view={view} selected={selected} onSelect={selectZone} onView={changeView} />
+      <MapScene
+        floors={data.floors}
+        zones={data.zones}
+        walls={data.walls}
+        labelled={labelled}
+        showWalls={showWalls}
+        view={view}
+        selected={current}
+        onSelect={selectZone}
+        onView={changeView}
+      />
       <Header zones={data.zones} floors={data.floors} onPick={selectZone} demo={data.source === 'demo'} />
       <FloorSwitcher floors={data.floors} view={view} onChange={changeView} />
       {view === 'out' && (
@@ -48,8 +81,10 @@ export default function App() {
           <button onClick={() => changeView('rdc')}>Entrer dans le bâtiment →</button>
         </div>
       )}
-      {view !== 'out' && <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={walls} onToggleWalls={() => setWalls((w) => !w)} />}
-      {selected && <ZonePanel zone={selected} floor={data.floors.find((f) => f.id === selected.floorId)} onClose={() => setSelected(null)} />}
+      {view !== 'out' && (
+        <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
+      )}
+      {current && <ZonePanel zone={current} floor={data.floors.find((f) => f.id === current.floorId)} onClose={() => setSelected(null)} />}
     </div>
   )
 }

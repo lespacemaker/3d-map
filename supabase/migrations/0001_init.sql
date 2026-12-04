@@ -56,7 +56,7 @@ create view public.floors_public with (security_invoker = true) as
 
 -- ---------------------------------------------------------------- Zones et ateliers
 create table public.zones (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   floor_id text not null references public.floors (id) on delete cascade,
   code text,                          -- numéro de local sur le plan
   label text not null,
@@ -69,7 +69,7 @@ create table public.zones (
 
 create table public.workshops (
   id uuid primary key default gen_random_uuid(),
-  zone_id uuid unique references public.zones (id) on delete set null,
+  zone_id text unique references public.zones (id) on delete set null,
   name text not null,
   type text not null default 'Atelier',
   description text,

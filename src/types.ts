@@ -42,8 +42,16 @@ export interface Zone {
   workshop?: Workshop
 }
 
+/** Mur intérieur : une ligne brisée, en coordonnées normalisées du plan. */
+export interface Wall {
+  id: string
+  floorId: string
+  points: [number, number][]
+}
+
 export interface MapData {
   floors: Floor[]
   zones: Zone[]
+  walls: Wall[]
   source: 'demo' | 'supabase'
 }

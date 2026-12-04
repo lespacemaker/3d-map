@@ -1,18 +1,19 @@
 import { demoData } from '../data/seed'
-import type { MapData, Zone } from '../types'
+import type { MapData, Wall, Zone } from '../types'
 import { supabase } from './supabase'
 
 export async function loadMapData(): Promise<MapData> {
   if (!supabase) return demoData
 
-  const [floorsRes, zonesRes] = await Promise.all([
+  const [floorsRes, zonesRes, wallsRes] = await Promise.all([
     supabase.from('floors_public').select('*').order('level'),
     supabase
       .from('zones')
       .select('id, floor_id, code, label, category, x, y, polygon, workshop:workshops(id, name, type, description, website, instagram, photos:workshop_photos(id, path, caption, position))'),
+    supabase.from('walls').select('id, floor_id, points'),
   ])
-  if (floorsRes.error || zonesRes.error) {
-    console.error('Supabase indisponible, données de démo utilisées', floorsRes.error ?? zonesRes.error)
+  if (floorsRes.error || zonesRes.error || wallsRes.error) {
+    console.error('Supabase indisponible, données de démo utilisées', floorsRes.error ?? zonesRes.error ?? wallsRes.error)
     return demoData
   }
 
@@ -54,6 +55,7 @@ export async function loadMapData(): Promise<MapData> {
       aspect: f.plan_aspect,
     })),
     zones,
+    walls: (wallsRes.data ?? []).map((w: any): Wall => ({ id: w.id, floorId: w.floor_id, points: w.points })),
     source: 'supabase',
   }
 }

@@ -149,3 +149,59 @@ button { font: inherit; cursor: pointer; }
   .floors { left: 8px; right: 8px; overflow-x: auto; }
 }
 .legend .toggle-plain { cursor: pointer; opacity: .8; }
+
+.brand-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.brand-row .demo-badge { margin-top: 0; }
+.admin-link { font-size: 11px; font-weight: 700; color: var(--red); text-decoration: none; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--red); }
+.admin-link:hover { background: var(--red); color: #fff; }
+
+/* ---------- éditeur organisateur */
+.editor { height: 100%; display: flex; flex-direction: column; background: #f3efe4; color: var(--ink); }
+.ed-top {
+  display: flex; align-items: center; gap: 16px; padding: 10px 14px; background: var(--cream);
+  border-bottom: 3px solid var(--red); flex-wrap: wrap;
+}
+.ed-title { font-size: 15px; }
+.ed-floors, .ed-actions { display: flex; gap: 4px; }
+.ed-actions { margin-left: auto; }
+.ed-top button, .ed-tools button, .ed-small {
+  border: 1px solid #d8c9a3; background: #fff; border-radius: 8px; padding: 7px 11px; font-weight: 600; color: var(--ink);
+}
+.ed-top button:disabled { opacity: .4; cursor: default; }
+.ed-floors button[aria-pressed='true'], .ed-tools button[aria-pressed='true'] { background: var(--red); border-color: var(--red); color: #fff; }
+.ed-primary { background: var(--green) !important; border-color: var(--green) !important; color: #fff !important; }
+.ed-body { flex: 1; display: grid; grid-template-columns: 132px minmax(0, 1fr) 290px; min-height: 0; }
+.ed-tools { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px; background: var(--cream); border-right: 1px solid #e3d8bd; font-size: 13px; }
+.ed-tools button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.ed-icon { width: 18px; text-align: center; }
+.ed-tools hr { width: 100%; border: 0; border-top: 1px dashed #d8c9a3; margin: 6px 0; }
+.ed-tools label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.ed-canvas { position: relative; min-width: 0; min-height: 0; }
+.ed-svg { width: 100%; height: 100%; display: block; background: #e8e2d2; touch-action: none; user-select: none; }
+.ed-svg.tool-wall, .ed-svg.tool-zone { cursor: crosshair; }
+.ed-svg.tool-select { cursor: grab; }
+.ed-label { fill: #1d2b44; font-weight: 700; paint-order: stroke; stroke: #fffdf7; stroke-width: 0.12px; pointer-events: none; }
+.ed-measure { fill: #c8102e; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 0.1px; pointer-events: none; }
+.ed-handle { fill: #fff; stroke: #d4a017; cursor: move; }
+.ed-mid { fill: #d4a017; opacity: .6; cursor: copy; }
+.ed-mid:hover { opacity: 1; }
+.ed-help {
+  position: absolute; left: 12px; bottom: 12px; right: 12px; max-width: 720px; font-size: 12px; background: rgba(251,246,234,.95);
+  padding: 8px 12px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); pointer-events: none;
+}
+.ed-kbd { font-family: monospace; background: #fff; border: 1px solid #d8c9a3; border-radius: 4px; padding: 0 4px; }
+.ed-inspector { background: var(--cream); border-left: 1px solid #e3d8bd; padding: 14px; overflow: auto; display: flex; flex-direction: column; font-size: 14px; }
+.ed-inspector h3 { margin: 4px 0 8px; font-size: 15px; color: var(--red); }
+.ed-muted { font-size: 12px; opacity: .7; line-height: 1.45; }
+.ed-form { display: flex; flex-direction: column; gap: 8px; }
+.ed-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; }
+.ed-form input, .ed-form select, .ed-form textarea { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid #d8c9a3; border-radius: 8px; background: #fff; }
+.ed-danger { border: 1px solid #c8102e; background: #fff; color: #c8102e; border-radius: 8px; padding: 7px 11px; font-weight: 600; margin-top: 6px; }
+.ed-danger:hover { background: #c8102e; color: #fff; }
+.ed-footer { margin-top: auto; padding-top: 12px; border-top: 1px dashed #d8c9a3; display: flex; flex-direction: column; gap: 6px; }
+.ed-confirm { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+@media (max-width: 900px) {
+  .ed-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 1fr) auto; }
+  .ed-tools { flex-direction: row; flex-wrap: wrap; border-right: 0; }
+  .ed-inspector { border-left: 0; }
+}

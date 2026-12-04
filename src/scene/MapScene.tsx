@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Stars } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
-import type { Floor, Zone } from '../types'
+import type { Floor, Wall, Zone } from '../types'
 import type { FloorView } from '../App'
 import { FLOOR_GEOMETRY, toWorld } from '../data/building'
 import Floor3D, { type FloorState } from './Floor3D'
@@ -15,7 +15,8 @@ interface Props {
   floors: Floor[]
   zones: Zone[]
   labelled: Set<string>
-  walls: boolean
+  walls: Wall[]
+  showWalls: boolean
   view: FloorView
   selected: Zone | null
   onSelect: (z: Zone | null) => void
@@ -38,12 +39,17 @@ function floorState(f: Floor, view: FloorView, floors: Floor[]): FloorState {
   return cur && f.level < cur.level ? 'dim' : 'hidden'
 }
 
-export default function MapScene({ floors, zones, labelled, walls, view, selected, onSelect, onView }: Props) {
+export default function MapScene({ floors, zones, labelled, walls, showWalls, view, selected, onSelect, onView }: Props) {
   const byFloor = useMemo(() => {
     const m = new Map<string, Zone[]>()
     zones.forEach((z) => m.set(z.floorId, [...(m.get(z.floorId) ?? []), z]))
     return m
   }, [zones])
+  const wallsByFloor = useMemo(() => {
+    const m = new Map<string, Wall[]>()
+    walls.forEach((w) => m.set(w.floorId, [...(m.get(w.floorId) ?? []), w]))
+    return m
+  }, [walls])
 
   return (
     <Canvas
@@ -73,7 +79,8 @@ export default function MapScene({ floors, zones, labelled, walls, view, selecte
             floor={f}
             zones={byFloor.get(f.id) ?? []}
             labelled={labelled}
-            walls={walls}
+            walls={wallsByFloor.get(f.id) ?? []}
+            showWalls={showWalls}
             y={floorY(f, view)}
             state={floorState(f, view, floors)}
             stacked={view === 'all'}

@@ -40,6 +40,7 @@ export function wallsGeometry(rings: Pt[][], height: number, thickness: number, 
   for (const ring of rings) {
     const n = closed ? ring.length : ring.length - 1
     for (let i = 0; i < n; i++) {
+      if (!closed && ring.length < 2) break
       const [ax, az] = toWorld(ring[i])
       const [bx, bz] = toWorld(ring[(i + 1) % ring.length])
       const len = Math.hypot(bx - ax, bz - az)
