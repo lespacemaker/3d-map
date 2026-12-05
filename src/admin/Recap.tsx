@@ -192,10 +192,7 @@ function Accounts({ profiles, me, access, rows, onChanged }: { profiles: Profile
     access.filter((a) => !a.pending && a.email.toLowerCase() === email.toLowerCase()).map((a) => rows.find((w) => w.id === a.workshopId)?.name ?? a.workshopId)
   return (
     <div className="rc-scroll">
-      <p className="ed-muted">
-        Pour ajouter un admin : la personne crée d'abord son compte (bouton « 🎨 Mon atelier » ou « ✏️ Organisateur », puis « Créer un compte »).
-        Elle apparaît ici, et tu la passes en admin.
-      </p>
+      <InviteAdmin onChanged={onChanged} />
       {msg && <p className="gate-msg">{msg}</p>}
       <table className="rc-table">
         <thead><tr><th>Courriel</th><th>Rôle</th><th>Ateliers gérés</th><th>Inscrit le</th></tr></thead>
@@ -215,6 +212,79 @@ function Accounts({ profiles, me, access, rows, onChanged }: { profiles: Profile
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+const SITE = () => location.origin + location.pathname
+
+function InviteAdmin({ onChanged }: { onChanged: () => Promise<void> }) {
+  const [email, setEmail] = useState('')
+  const [pending, setPending] = useState<{ email: string; created_at: string }[]>([])
+  const [msg, setMsg] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const loadPending = async () => {
+    const r = await supabase!.from('admin_invites').select('email, created_at').order('created_at')
+    if (r.error) setMsg(/admin_invites/.test(r.error.message) ? "Lance d'abord le script admins.sql dans Supabase." : r.error.message)
+    else setPending(r.data)
+  }
+  useEffect(() => { loadPending() }, [])
+
+  const message = (mail: string) =>
+    `Bonjour ! Je t'ai ajouté·e comme organisateur·rice de la carte des ateliers LESPACEMAKER.\n` +
+    `Va sur ${SITE()}#organisateur, clique sur « Première fois ? Créer un compte » et utilise cette adresse : ${mail}\n` +
+    `Si tu as déjà un compte, connecte-toi simplement : tu as maintenant accès à l'éditeur et au récapitulatif (${SITE()}#recap).`
+
+  const invite = async () => {
+    const mail = email.trim().toLowerCase()
+    if (!/^\S+@\S+\.\S+$/.test(mail)) return setMsg('Courriel invalide.')
+    const r = await supabase!.rpc('invite_admin', { mail })
+    if (r.error) return setMsg(/invite_admin/.test(r.error.message) ? "Lance d'abord le script admins.sql dans Supabase." : r.error.message)
+    setMsg(r.data === 'promu' ? `${mail} avait déjà un compte : c'est maintenant un admin.` : `Invitation enregistrée : ${mail} deviendra admin en créant son compte.`)
+    setCopied(false)
+    setLast(mail)
+    setEmail('')
+    await Promise.all([loadPending(), onChanged()])
+  }
+  const [last, setLast] = useState<string | null>(null)
+  const copy = async (mail: string) => {
+    await navigator.clipboard.writeText(message(mail))
+    setCopied(true)
+  }
+  const cancel = async (mail: string) => {
+    const r = await supabase!.from('admin_invites').delete().eq('email', mail)
+    if (r.error) return setMsg(r.error.message)
+    await loadPending()
+  }
+
+  return (
+    <div className="rc-invite">
+      <h3>Inviter un admin</h3>
+      <div className="rc-add">
+        <input type="email" placeholder="courriel de la personne" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && invite()} />
+        <button className="rc-export" onClick={invite} disabled={!email}>Inviter</button>
+      </div>
+      {msg && <p className="rc-note">{msg}</p>}
+      {last && (
+        <div className="rc-mail">
+          <pre>{message(last)}</pre>
+          <button onClick={() => copy(last)}>{copied ? '✓ Copié' : 'Copier le message à envoyer'}</button>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <div>
+          <strong className="rc-small">Invitations en attente</strong>
+          {pending.map((p) => (
+            <div key={p.email} className="rc-person">
+              <span className="rc-badge rc-pending">Invité admin</span>
+              <span className="rc-email">{p.email}</span>
+              <button className="rc-link" onClick={() => { setLast(p.email); setCopied(false) }}>message</button>
+              <button aria-label={`Annuler ${p.email}`} onClick={() => cancel(p.email)}>×</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="ed-muted">Le site n'envoie pas de courriel lui-même : copie le message et envoie-le à la personne. Tu peux aussi passer en admin un compte déjà inscrit avec le menu « Rôle » ci-dessous.</p>
     </div>
   )
 }
