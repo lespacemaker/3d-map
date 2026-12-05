@@ -57,7 +57,7 @@ for (const w of SHARED_WORKSHOPS) {
 }
 out.push('\n-- ---------------------------------------------------------------- Ateliers partagés', ...shared.slice(2))
 // Ateliers privés (plan « Espaces réservés : 2nd ») : locaux + fiches, relançable
-const priv: string[] = ['-- Ateliers privés du 2e étage, relevés sur le plan « Espaces réservés : 2nd ».', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
+const priv: string[] = ['-- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
 for (const w of PRIVATE_WORKSHOPS) {
   const zid = privateZoneId(w)
   const [x, y] = centroid(w.polygon)
