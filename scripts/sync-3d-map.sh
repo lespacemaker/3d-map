@@ -6,7 +6,7 @@
 # à partir du dernier commit déjà présent sur 3d-map (repéré par son titre). Jamais de push forcé.
 set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)
-MIRROR=${MIRROR:-$HOME/3d-map}
+MIRROR=${MIRROR:-$(dirname "$ROOT")/3d-map}
 REMOTE=https://github.com/lespacemaker/3d-map
 
 git -C "$ROOT" push origin main
