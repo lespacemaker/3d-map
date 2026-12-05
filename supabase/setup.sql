@@ -342,6 +342,9 @@ alter table public.zones add constraint zones_category_check
   check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'service'));
 
 
+-- Réglages d'un escalier (monte ou descend, sens, orientation des marches). Relançable.
+alter table public.zones add column if not exists stairs jsonb;
+
 
 -- ---------------------------------------------------------------- Données de départ
 insert into public.floors (id, name, level) values ('rdc', 'Rez', 0);

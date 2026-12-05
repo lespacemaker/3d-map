@@ -26,7 +26,7 @@ export const useSyncStatus = () =>
     () => (status === 'error' ? `error:${lastError}` : status),
   )
 
-const zoneRow = (z: Zone) => ({ id: z.id, floor_id: z.floorId, code: z.code ?? null, label: z.label, category: z.category, x: z.x, y: z.y, polygon: z.polygon ?? null })
+const zoneRow = (z: Zone) => ({ id: z.id, floor_id: z.floorId, code: z.code ?? null, label: z.label, category: z.category, x: z.x, y: z.y, polygon: z.polygon ?? null, stairs: z.stairs ?? null })
 const workshopRow = (z: Zone) => {
   const w = z.workshop!
   return { id: w.id, zone_id: z.id, name: w.name, type: w.type || 'Atelier', description: w.description ?? null, website: w.website ?? null, instagram: w.instagram ?? null, specialties: w.specialties ?? [], memberships: w.memberships ?? [] }

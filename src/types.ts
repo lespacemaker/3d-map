@@ -35,6 +35,12 @@ export interface Workshop {
   photos: Photo[]
 }
 
+export interface StairsInfo {
+  dir: 'up' | 'down'
+  flip?: boolean
+  across?: boolean
+}
+
 export interface Zone {
   id: string
   floorId: string
@@ -47,6 +53,8 @@ export interface Zone {
   y: number
   /** Contour optionnel, en coordonnées normalisées du plan */
   polygon?: [number, number][]
+  /** Escalier : sens (monte ou descend), bas de l'escalier à l'autre bout, marches dans la largeur */
+  stairs?: StairsInfo
   workshop?: Workshop
 }
 

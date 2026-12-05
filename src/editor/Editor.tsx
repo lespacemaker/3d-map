@@ -37,7 +37,7 @@ const HELP: Record<Tool, string> = {
   select: 'Clique sur un mur ou un local pour le choisir, puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
   corridor: 'Clique autour du corridor. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
-  stairs: "Dessine l'escalier en commençant par le côté du bas (la première marche) : 4 clics pour un rectangle. Le sens se change ensuite avec « Inverser le sens ».",
+  stairs: "Clique les 4 coins de l'escalier. Les marches suivent sa longueur ; ensuite, choisis « monte » ou « descend » et inverse le sens si besoin.",
   zone: "Clique autour du local. Reclique sur le premier point (ou Entrée) pour fermer le contour. Pour un atelier privé, dessine-le à l'intérieur d'une zone « Ateliers » : il apparaîtra dans sa liste.",
 }
 
@@ -147,7 +147,8 @@ export default function Editor({ data, original, onExit }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [tool, draft, sel, finishWall, finishZone])
 
-  useEffect(() => { setDraft([]); setSel(null) }, [floorId, tool])
+  useEffect(() => { setDraft([]); setSel(null) }, [floorId])
+  useEffect(() => { setDraft([]) }, [tool])
 
   // ---------------------------------------------------------------- souris
   const onWheel = (e: React.WheelEvent) => {
@@ -441,9 +442,19 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
         </select>
       </label>
       {zone.category === 'escalier' && zone.polygon && (
-        <button type="button" className="ed-small" onClick={() => updateZone(zone.id, { polygon: [...zone.polygon!.slice(2), ...zone.polygon!.slice(0, 2)] })}>
-          ⇅ Inverser le sens de montée
-        </button>
+        <div className="ed-stairs">
+          <label>Escalier qui
+            <select value={zone.stairs?.dir ?? 'up'} onChange={(e) => updateZone(zone.id, { stairs: { ...zone.stairs, dir: e.target.value as 'up' | 'down' } })}>
+              <option value="up">monte ▲</option>
+              <option value="down">descend ▼</option>
+            </select>
+          </label>
+          <div className="ed-row">
+            <button type="button" className="ed-small" onClick={() => updateZone(zone.id, { stairs: { dir: 'up', ...zone.stairs, flip: !zone.stairs?.flip } })}>⇅ Inverser le sens</button>
+            <button type="button" className="ed-small" onClick={() => updateZone(zone.id, { stairs: { dir: 'up', ...zone.stairs, across: !zone.stairs?.across } })}>↻ Pivoter de 90°</button>
+          </div>
+          <p className="ed-muted">Par défaut, les marches suivent la longueur de l'escalier.</p>
+        </div>
       )}
       {!['corridor', 'escalier', 'service'].includes(zone.category) && <>
       <h3>Atelier qui l'occupe</h3>

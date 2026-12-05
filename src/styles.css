@@ -334,3 +334,6 @@ button { font: inherit; cursor: pointer; }
 .pin-private .pin-code { font-size: 10px; }
 .toggle-private { cursor: pointer; }
 .toggle-private input { margin: 0 2px 0 0; }
+.ed-stairs { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #fff; border-radius: 8px; border: 1px solid #e6dcc2; }
+.ed-stairs .ed-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.stairs-badge { font: 700 12px/1 Inter, sans-serif; background: #4a5a6b; color: #fff; border-radius: 99px; padding: 4px 8px; white-space: nowrap; pointer-events: none; }

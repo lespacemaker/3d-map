@@ -32,7 +32,7 @@ drop policy if exists "plans : admin" on storage.objects;
 drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0], mig('0009_circulations.sql').split('-- les corridors')[0])
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0], mig('0009_circulations.sql').split('-- les corridors')[0], mig('0010_stairs.sql'))
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
