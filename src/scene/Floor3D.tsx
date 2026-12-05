@@ -125,7 +125,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   const hover = (id: string | null) => (e: ThreeEvent<PointerEvent>) => {
     if (!interactive && !stacked) return
     e.stopPropagation()
-    setHovered(id)
+    if (id)setHovered(id)
     document.body.style.cursor = id ? 'pointer' : ''
   }
 
