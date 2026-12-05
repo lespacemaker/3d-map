@@ -13,6 +13,7 @@ import ManagerPage from './manager/ManagerPage'
 import Recap from './admin/Recap'
 import Feedback from './components/Feedback'
 import { startSync } from './lib/sync'
+import { loadOptions } from './lib/options'
 import { parents } from './lib/nesting'
 
 /** 'out' : bâtiment fermé vu de l'extérieur ; 'all' : étages écartés ; sinon l'id d'un étage. */
@@ -43,6 +44,7 @@ export default function App() {
       setOriginal(d)
       initStore(d)
       startSync(d)
+      loadOptions()
     })
   }, [])
 

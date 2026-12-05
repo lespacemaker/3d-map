@@ -1,6 +1,6 @@
 import type { Floor, Zone } from '../types'
 import { CATEGORY } from '../theme'
-import { SHARED_ATELIERS } from '../data/options'
+import { useOptions } from '../lib/options'
 
 interface Props {
   zone: Zone
@@ -17,6 +17,7 @@ interface Props {
 export default function ZonePanel({ zone, floor, inner, parent, all, onPick, onClose }: Props) {
   const w = zone.workshop
   const cat = CATEGORY[zone.category]
+  const { shared } = useOptions()
   return (
     <aside className="panel" aria-label="Fiche du local">
       <button className="panel-close" onClick={onClose} aria-label="Fermer">×</button>
@@ -37,7 +38,7 @@ export default function ZonePanel({ zone, floor, inner, parent, all, onPick, onC
         <div className="panel-member">
           <strong>Fait partie des ateliers</strong>
           {w.memberships.map((m) => {
-            const target = all.find((z) => z.id === SHARED_ATELIERS.find((a) => a.name === m)?.zoneId)
+            const target = all.find((z) => z.id === shared.find((a) => a.name === m)?.zoneId)
             return <button key={m} disabled={!target} onClick={() => target && onPick(target)}>{m}</button>
           })}
         </div>

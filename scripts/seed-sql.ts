@@ -17,7 +17,7 @@ out.push(`
 -- Remise à zéro : le script peut être relancé sans erreur (il recrée tout).
 drop trigger if exists on_auth_user_created on auth.users;
 drop view if exists public.floors_public;
-drop table if exists public.feedback, public.admin_invites, public.workshop_invites, public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
+drop table if exists public.list_options, public.feedback, public.admin_invites, public.workshop_invites, public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
   public.zones, public.plan_versions, public.floors, public.profiles cascade;
 drop function if exists public.handle_new_user() cascade;
 drop function if exists public.is_admin() cascade;
@@ -33,6 +33,8 @@ drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
 out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0], mig('0009_circulations.sql').split('-- les corridors')[0], mig('0010_stairs.sql'), mig('0011_feedback.sql'))
+// listes de choix : après les locaux (références)
+const optionsSql = mig('0012_options.sql')
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
@@ -72,6 +74,7 @@ for (const w of PRIVATE_WORKSHOPS) {
   on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;`)
 }
 out.push('\n-- ---------------------------------------------------------------- Ateliers privés', ...priv.slice(3).filter((l) => l.startsWith('insert into public.workshops')))
+out.push(optionsSql)
 writeFileSync(new URL('../supabase/setup.sql', import.meta.url), out.join('\n') + '\n')
 writeFileSync(new URL('../supabase/ateliers-prives.sql', import.meta.url), priv.join('\n') + '\n')
 writeFileSync(new URL('../supabase/ateliers-partages.sql', import.meta.url), shared.join('\n') + '\n')

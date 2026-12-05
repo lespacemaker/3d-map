@@ -11,7 +11,8 @@ import { supabase } from '../lib/supabase'
 import PlanPanel from './PlanPanel'
 import Managers from './Managers'
 import MultiSelect from '../components/MultiSelect'
-import { SHARED_ATELIER_NAMES, SPECIALTIES, typeFrom } from '../data/options'
+import { typeFrom } from '../data/options'
+import { useOptions } from '../lib/options'
 import type { Rect } from '../lib/plans'
 
 type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs'
@@ -426,6 +427,7 @@ function inside(p: Pt, poly: Pt[]) {
 
 function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onDelete: () => void }) {
   const w = zone.workshop
+  const opts = useOptions()
   const setWorkshop = (patch: Partial<NonNullable<Zone['workshop']>>) => {
     const base = w ?? { id: `atelier-${zone.id}`, name: '', type: 'Atelier', photos: [] }
     const next = { ...base, ...patch }
@@ -459,9 +461,9 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
       {!['corridor', 'escalier', 'service'].includes(zone.category) && <>
       <h3>Atelier qui l'occupe</h3>
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
-      <MultiSelect label="Spécialités" options={SPECIALTIES} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"
+      <MultiSelect label="Spécialités" options={opts.specialties} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"
         onChange={(v) => setWorkshop({ specialties: v, type: typeFrom(v, w?.type && !w.specialties?.length ? w.type : 'Atelier') })} />
-      <MultiSelect label="Fait partie des ateliers" options={SHARED_ATELIER_NAMES} value={w?.memberships ?? []} placeholder="Ajouter un atelier…"
+      <MultiSelect label="Fait partie des ateliers" options={opts.shared.map((a) => a.name)} value={w?.memberships ?? []} placeholder="Ajouter un atelier…"
         onChange={(v) => setWorkshop({ memberships: v })} />
       <label>Description<textarea rows={3} value={w?.description ?? ''} onChange={(e) => setWorkshop({ description: e.target.value })} /></label>
       <label>Site web<input value={w?.website ?? ''} onChange={(e) => setWorkshop({ website: e.target.value || undefined })} /></label>

@@ -8,7 +8,7 @@ export const SPECIALTIES = [
 ].sort((a, b) => a.localeCompare(b, 'fr'))
 
 /** Ateliers partagés (page Formations) et le local où ils se trouvent sur la carte. */
-export const SHARED_ATELIERS: { name: string; zoneId: string }[] = [
+export const SHARED_ATELIERS: { name: string; zoneId: string | null }[] = [
   { name: 'Bois', zoneId: 'rdc-103' },
   { name: 'Métal', zoneId: 'rdc-105' },
   { name: '3D', zoneId: 'etage2c-252' },

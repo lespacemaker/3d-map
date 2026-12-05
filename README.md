@@ -37,6 +37,7 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 
+11. Listes de choix modifiables : exécuter `supabase/migrations/0012_options.sql` ; onglet « Listes de choix » du récapitulatif.
 10. Retours des visiteurs : exécuter `supabase/migrations/0011_feedback.sql` ; ils se lisent dans le récapitulatif, onglet « Retours ».
 9. Corridors et escaliers : exécuter `supabase/migrations/0009_circulations.sql` puis `0010_stairs.sql`.
 8. Catégorie « Ateliers privés » : exécuter `supabase/migrations/0008_prive.sql`.

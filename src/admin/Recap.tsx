@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { addOption, removeOption, setOptionZone, useOptions } from '../lib/options'
 import { grantAccess, listAccess, loadWorkshops, revokeAccess, type Access, type WorkshopCard } from '../lib/workshops'
 
 interface Profile { id: string; email: string; role: 'admin' | 'manager'; created_at: string }
@@ -14,7 +15,7 @@ export default function Recap({ userId }: { userId: string }) {
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'none' | 'pending' | 'ok'>('all')
-  const [tab, setTab] = useState<'ateliers' | 'comptes' | 'retours'>('ateliers')
+  const [tab, setTab] = useState<'ateliers' | 'comptes' | 'retours' | 'listes'>('ateliers')
 
   const load = async () => {
     try {
@@ -84,6 +85,7 @@ export default function Recap({ userId }: { userId: string }) {
         <div className="rc-tabs">
           <button className={tab === 'ateliers' ? 'on' : ''} onClick={() => setTab('ateliers')}>Ateliers ({rows?.length ?? '…'})</button>
           <button className={tab === 'comptes' ? 'on' : ''} onClick={() => setTab('comptes')}>Comptes et admins ({profiles.length})</button>
+          <button className={tab === 'listes' ? 'on' : ''} onClick={() => setTab('listes')}>Listes de choix</button>
           <button className={tab === 'retours' ? 'on' : ''} onClick={() => setTab('retours')}>Retours</button>
         </div>
 
@@ -116,6 +118,7 @@ export default function Recap({ userId }: { userId: string }) {
         )}
 
         {tab === 'retours' && <Feedbacks />}
+        {tab === 'listes' && <Lists />}
         {tab === 'comptes' && <Accounts profiles={profiles} me={userId} access={access} rows={rows ?? []} onChanged={load} />}
       </main>
     </div>
@@ -337,6 +340,64 @@ function Feedbacks() {
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function Lists() {
+  const { specialties, shared } = useOptions()
+  const [zones, setZones] = useState<{ id: string; code: string | null; label: string }[]>([])
+  const [spec, setSpec] = useState('')
+  const [sh, setSh] = useState('')
+  const [shZone, setShZone] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => {
+    supabase!.from('zones').select('id, code, label').in('category', ['atelier', 'commun']).order('code')
+      .then(({ data }) => setZones(data ?? []))
+  }, [])
+  const run = async (fn: () => Promise<void>) => {
+    setMsg(null)
+    try { await fn() } catch (e) { setMsg(e instanceof Error ? e.message : String(e)) }
+  }
+  const zoneName = (z: { code: string | null; label: string }) => (z.code ? `${z.code} · ${z.label}` : z.label)
+  return (
+    <div className="rc-scroll rc-lists">
+      {msg && <p className="gate-msg">{msg}</p>}
+      <section>
+        <h3>Spécialités ({specialties.length})</h3>
+        <p className="ed-muted">Proposées dans les fiches (éditeur et « Mon atelier »). Retirer une option ne l'enlève pas des fiches qui l'ont déjà.</p>
+        <div className="chips">
+          {specialties.map((s) => (
+            <span key={s} className="chip">{s}<button aria-label={`Retirer ${s}`} onClick={() => run(() => removeOption('specialty', s))}>×</button></span>
+          ))}
+        </div>
+        <form className="rc-add" onSubmit={(e) => { e.preventDefault(); const v = spec.trim(); if (v) run(async () => { await addOption('specialty', v); setSpec('') }) }}>
+          <input placeholder="Nouvelle spécialité" maxLength={60} value={spec} onChange={(e) => setSpec(e.target.value)} />
+          <button disabled={!spec.trim() || specialties.includes(spec.trim())}>Ajouter</button>
+        </form>
+      </section>
+      <section>
+        <h3>Ateliers partagés ({shared.length})</h3>
+        <p className="ed-muted">Choix de « Fait partie des ateliers ». Le local indiqué sert de lien depuis la fiche d'un atelier.</p>
+        {shared.map((a) => (
+          <div key={a.name} className="rc-shared">
+            <strong>{a.name}</strong>
+            <select value={a.zoneId ?? ''} onChange={(e) => run(() => setOptionZone(a.name, e.target.value || null))}>
+              <option value="">— aucun local —</option>
+              {zones.map((z) => <option key={z.id} value={z.id}>{zoneName(z)}</option>)}
+            </select>
+            <button aria-label={`Retirer ${a.name}`} onClick={() => run(() => removeOption('shared', a.name))}>×</button>
+          </div>
+        ))}
+        <form className="rc-add" onSubmit={(e) => { e.preventDefault(); const v = sh.trim(); if (v) run(async () => { await addOption('shared', v, shZone || null); setSh(''); setShZone('') }) }}>
+          <input placeholder="Nouvel atelier partagé" maxLength={60} value={sh} onChange={(e) => setSh(e.target.value)} />
+          <select value={shZone} onChange={(e) => setShZone(e.target.value)}>
+            <option value="">— local —</option>
+            {zones.map((z) => <option key={z.id} value={z.id}>{zoneName(z)}</option>)}
+          </select>
+          <button disabled={!sh.trim() || shared.some((a) => a.name === sh.trim())}>Ajouter</button>
+        </form>
+      </section>
     </div>
   )
 }

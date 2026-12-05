@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Login, NewPassword, useRole, useSession, Waiting } from '../auth/auth'
 import MultiSelect from '../components/MultiSelect'
-import { SHARED_ATELIER_NAMES, SPECIALTIES } from '../data/options'
+import { useOptions } from '../lib/options'
 import { addPhoto, loadWorkshops, removePhoto, saveWorkshop, updatePhotos, type WorkshopCard } from '../lib/workshops'
 
 const MAX_PHOTOS = 12
@@ -80,6 +80,7 @@ export default function ManagerPage({ onExit }: { onExit: () => void }) {
 
 function CardEditor({ card, onChanged }: { card: WorkshopCard; onChanged: () => Promise<void> }) {
   const [f, setF] = useState(card)
+  const opts = useOptions()
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => setF((old) => ({ ...old, photos: card.photos.map((p) => old.photos.find((o) => o.id === p.id) ?? p) })), [card.photos])
@@ -124,8 +125,8 @@ function CardEditor({ card, onChanged }: { card: WorkshopCard; onChanged: () => 
       {card.place && <div className="mw-place">📍 {card.place}</div>}
       <label>Nom de l'atelier<input required value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <div className="mw-grid">
-        <MultiSelect label="Spécialités" options={SPECIALTIES} value={f.specialties} placeholder="Ajouter une spécialité…" onChange={(v) => set({ specialties: v })} />
-        <MultiSelect label="Fait partie des ateliers" options={SHARED_ATELIER_NAMES} value={f.memberships} placeholder="Ajouter un atelier…" onChange={(v) => set({ memberships: v })} />
+        <MultiSelect label="Spécialités" options={opts.specialties} value={f.specialties} placeholder="Ajouter une spécialité…" onChange={(v) => set({ specialties: v })} />
+        <MultiSelect label="Fait partie des ateliers" options={opts.shared.map((a) => a.name)} value={f.memberships} placeholder="Ajouter un atelier…" onChange={(v) => set({ memberships: v })} />
       </div>
       <label>Présentation<textarea rows={5} value={f.description} placeholder="Ce que vous fabriquez, vos cours, vos heures d'ouverture…" onChange={(e) => set({ description: e.target.value })} /></label>
       <div className="mw-grid">
