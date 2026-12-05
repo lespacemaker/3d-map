@@ -1,5 +1,5 @@
 # Publie le site sur GitHub Pages (https://lespacemaker.github.io/3d-map/) à chaque push sur main.
-# Ne tourne que sur lespacemaker/3d-map : le dépôt privé (Netlify) a le même fichier, sans effet.
+# Ne tourne que sur lespacemaker/3d-map.
 name: GitHub Pages
 
 on:

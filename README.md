@@ -55,15 +55,14 @@ le courriel du gérant. S'il n'a pas encore de compte, l'invitation s'applique q
 Si Supabase est injoignable, la carte retombe sur les données de démo.
 `node --experimental-strip-types scripts/seed-sql.ts` régénère `supabase/setup.sql`.
 
-## Dépôts
+## Dépôt et déploiement
 
-Le dépôt principal est `QuentinDel/lespacemaker-carte-noel` (privé, relié à Netlify). `scripts/sync-3d-map.sh`
-pousse `main` sur ce dépôt et recopie les nouveaux commits sur `lespacemaker/3d-map`.
+Le code vit sur `lespacemaker/3d-map` (public). `.github/workflows/pages.yml` publie le site sur GitHub Pages,
+https://lespacemaker.github.io/3d-map/, à chaque push sur `main` (réglage : *Settings > Pages > Source : GitHub Actions*).
+Le build lit Supabase dans `.env.production` et utilise des chemins relatifs (`base: './'`), donc il marche sous `/3d-map/`.
+`https://lespacemaker.github.io/3d-map/**` doit être dans les *Redirect URLs* de Supabase.
 
-`lespacemaker/3d-map` (public) publie le site sur GitHub Pages, https://lespacemaker.github.io/3d-map/,
-via `.github/workflows/pages.yml` à chaque push sur `main` (réglage : *Settings > Pages > Source : GitHub Actions*).
-Le build lit Supabase dans `.env.production` et utilise des chemins relatifs (`base: './'`), donc il marche
-aussi bien sous `/3d-map/` que sur Netlify. Ajouter `https://lespacemaker.github.io/3d-map/**` aux *Redirect URLs* de Supabase.
+L'ancien dépôt `QuentinDel/lespacemaker-carte-noel` (Netlify) n'est plus mis à jour.
 
 ## Structure
 

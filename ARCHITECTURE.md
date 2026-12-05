@@ -5,7 +5,7 @@ travaillent ensemble. Pour l'installation pas à pas, voir le [README](README.md
 
 ## En une phrase
 
-Une application **React + Three.js** (Vite, TypeScript) servie en statique par **Netlify**, qui lit et écrit
+Une application **React + Three.js** (Vite, TypeScript) servie en statique par **GitHub Pages**, qui lit et écrit
 directement dans **Supabase** (base Postgres, authentification, stockage de fichiers). Il n'y a **pas de
 serveur à nous** : toute la sécurité repose sur les règles RLS et les fonctions SQL de Supabase.
 Sans Supabase configuré, la carte tourne sur des **données de démo** intégrées au code.
@@ -35,7 +35,7 @@ flowchart LR
     Storage[("Storage<br/>buckets plans et photos")]
   end
 
-  Netlify["Netlify<br/>build Vite → dist/"] -- sert les fichiers --> Navigateur
+  Pages["GitHub Pages<br/>build Vite → dist/"] -- sert les fichiers --> Navigateur
   Lib -- "supabase-js (clé publique)" --> Auth & DB & Storage
   Auth -- "trigger à l'inscription" --> DB
 ```
@@ -185,21 +185,20 @@ Les fichiers du dossier partagé du projet (`supabase/*.sql` : `gerants.sql`, `a
 
 ```mermaid
 flowchart LR
-  Dev["Poste de travail<br/>npm run dev"] -->|git push main| Principal["QuentinDel/lespacemaker-carte-noel"]
-  Principal -->|build automatique| Netlify["Netlify<br/>npm run build → dist/"]
-  Principal -->|scripts/sync-3d-map.sh<br/>patchs commit par commit| Miroir["lespacemaker/3d-map"]
-  Netlify --> Site["Site en ligne"]
+  Dev["Poste de travail<br/>npm run dev"] -->|git push main| Repo["lespacemaker/3d-map"]
+  Repo -->|.github/workflows/pages.yml| Pages["GitHub Pages<br/>npm run build → dist/"]
+  Pages --> Site["lespacemaker.github.io/3d-map"]
   Site -->|supabase-js| SB["Supabase"]
 ```
 
-- `netlify.toml` : build `npm run build` (vérification TypeScript puis Vite), publication de `dist/`, Node 22,
-  et une politique CSP qui n'autorise que nos propres scripts.
+- `.github/workflows/pages.yml` : à chaque push sur `main`, `npm ci`, `npm run build` (vérification TypeScript
+  puis Vite) et publication de `dist/` sur GitHub Pages. Vite utilise des chemins relatifs (`base: './'`),
+  ce qui permet de servir le site sous `/3d-map/`.
 - Les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` sont dans `.env.production` : la clé est
   publique par conception, la protection vient des règles RLS.
-- Chaque changement poussé sur `main` doit aussi partir sur `lespacemaker/3d-map` avec
-  `scripts/sync-3d-map.sh` (les deux dépôts n'ont pas le même format de hachage, d'où la recopie par patchs).
+- L'ancien dépôt privé `QuentinDel/lespacemaker-carte-noel` (Netlify) n'est plus mis à jour.
 - Un changement de schéma demande en plus d'exécuter la migration correspondante dans Supabase :
-  le déploiement Netlify ne touche pas à la base.
+  le déploiement du site ne touche pas à la base.
 
 ## Ajouter une fonctionnalité : où toucher
 
