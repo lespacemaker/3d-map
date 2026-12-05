@@ -52,6 +52,11 @@ le courriel du gérant. S'il n'a pas encore de compte, l'invitation s'applique q
 Si Supabase est injoignable, la carte retombe sur les données de démo.
 `node --experimental-strip-types scripts/seed-sql.ts` régénère `supabase/setup.sql`.
 
+## Dépôts
+
+Le dépôt principal est `QuentinDel/lespacemaker-carte-noel` (privé, relié à Netlify). `scripts/sync-3d-map.sh`
+pousse `main` sur ce dépôt et recopie les nouveaux commits sur `lespacemaker/3d-map`.
+
 ## Structure
 
 | Dossier | Contenu |
