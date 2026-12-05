@@ -14,7 +14,13 @@ import MultiSelect from '../components/MultiSelect'
 import { SHARED_ATELIER_NAMES, SPECIALTIES, typeFrom } from '../data/options'
 import type { Rect } from '../lib/plans'
 
-type Tool = 'select' | 'wall' | 'zone'
+type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs'
+const AREA: Partial<Record<Tool, { label: string; category: ZoneCategory }>> = {
+  zone: { label: 'Nouveau local', category: 'atelier' },
+  corridor: { label: 'Corridor', category: 'corridor' },
+  stairs: { label: 'Escalier', category: 'escalier' },
+}
+const isArea = (t: Tool) => t in AREA
 type Selection = { kind: 'wall' | 'zone'; id: string } | null
 type Drag =
   | { kind: 'pan'; x: number; y: number; tx: number; ty: number }
@@ -30,6 +36,8 @@ interface Props {
 const HELP: Record<Tool, string> = {
   select: 'Clique sur un mur ou un local pour le choisir, puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
+  corridor: 'Clique autour du corridor. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
+  stairs: "Dessine l'escalier en commençant par le côté du bas (la première marche) : 4 clics pour un rectangle. Le sens se change ensuite avec « Inverser le sens ».",
   zone: "Clique autour du local. Reclique sur le premier point (ou Entrée) pour fermer le contour. Pour un atelier privé, dessine-le à l'intérieur d'une zone « Ateliers » : il apparaîtra dans sa liste.",
 }
 
@@ -106,12 +114,13 @@ export default function Editor({ data, original, onExit }: Props) {
       const polygon = pts.map(toNorm)
       const [x, y] = centroid(polygon)
       const id = newId('local')
-      addZone({ id, floorId, label: 'Nouveau local', category: 'atelier', x, y, polygon })
+      const kind = AREA[tool] ?? AREA.zone!
+      addZone({ id, floorId, label: kind.label, category: kind.category, x, y, polygon })
       setSel({ kind: 'zone', id })
       setTool('select')
     }
     setDraft([])
-  }, [draft, floorId])
+  }, [draft, floorId, tool])
 
   // ---------------------------------------------------------------- clavier
   useEffect(() => {
@@ -121,7 +130,7 @@ export default function Editor({ data, original, onExit }: Props) {
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo() }
       else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo() }
       else if (e.key === 'Escape') { setDraft([]); setSel(null) }
-      else if (e.key === 'Enter') { tool === 'wall' ? finishWall() : tool === 'zone' ? finishZone() : null }
+      else if (e.key === 'Enter') { tool === 'wall' ? finishWall() : isArea(tool) ? finishZone() : null }
       else if (e.key === 'Backspace' && draft.length) { e.preventDefault(); setDraft((d) => d.slice(0, -1)) }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
         e.preventDefault()
@@ -131,6 +140,8 @@ export default function Editor({ data, original, onExit }: Props) {
       else if (e.key === 'v') setTool('select')
       else if (e.key === 'm') setTool('wall')
       else if (e.key === 'l') setTool('zone')
+      else if (e.key === 'c' && !mod) setTool('corridor')
+      else if (e.key === 'e' && !mod) setTool('stairs')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -154,9 +165,9 @@ export default function Editor({ data, original, onExit }: Props) {
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return
     const p = toLocal(e)
-    if (tool === 'wall' || tool === 'zone') {
+    if (tool === 'wall' || isArea(tool)) {
       const s = snap(p, e.altKey).p
-      if (tool === 'zone' && draft.length >= 3 && Math.hypot(s[0] - draft[0][0], s[1] - draft[0][1]) < 10 * px) return finishZone()
+      if (isArea(tool) && draft.length >= 3 && Math.hypot(s[0] - draft[0][0], s[1] - draft[0][1]) < 10 * px) return finishZone()
       setDraft((d) => [...d, s])
       return
     }
@@ -281,7 +292,7 @@ export default function Editor({ data, original, onExit }: Props) {
 
       <div className="ed-body">
         <aside className="ed-tools" aria-label="Outils">
-          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L']] as const).map(([t, icon, name, key]) => (
+          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E']] as const).map(([t, icon, name, key]) => (
             <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)} title={`${name} (${key})`}>
               <span className="ed-icon">{icon}</span>{name}
             </button>
@@ -304,8 +315,8 @@ export default function Editor({ data, original, onExit }: Props) {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerLeave={() => setCursor(null)}
-            onDoubleClick={() => (tool === 'wall' ? finishWall() : tool === 'zone' ? finishZone() : null)}
-            onContextMenu={(e) => { e.preventDefault(); tool === 'wall' ? finishWall() : tool === 'zone' ? finishZone() : null }}
+            onDoubleClick={() => (tool === 'wall' ? finishWall() : isArea(tool) ? finishZone() : null)}
+            onContextMenu={(e) => { e.preventDefault(); tool === 'wall' ? finishWall() : isArea(tool) ? finishZone() : null }}
           >
             <g ref={layer} transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
               <rect x={0} y={0} width={FRAME_W} height={FRAME_D} fill="#fffdf7" />
@@ -336,7 +347,7 @@ export default function Editor({ data, original, onExit }: Props) {
               {selectedWall && handles('wall', selectedWall.id, selectedWall.points, false)}
               {selectedZone?.polygon && handles('zone', selectedZone.id, selectedZone.polygon, true)}
               {draftPath.length > 0 && (
-                <polyline points={draftPath.map((p) => p.join(',')).join(' ')} fill={tool === 'zone' ? 'rgba(200,16,46,.12)' : 'none'}
+                <polyline points={draftPath.map((p) => p.join(',')).join(' ')} fill={isArea(tool) ? 'rgba(200,16,46,.12)' : 'none'}
                   stroke="#c8102e" strokeWidth={3 * px} strokeDasharray={`${6 * px} ${4 * px}`} />
               )}
               {draft.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={4 * px} fill="#c8102e" />)}
@@ -429,6 +440,12 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
           {(Object.keys(CATEGORY) as ZoneCategory[]).map((c) => <option key={c} value={c}>{CATEGORY[c].label}</option>)}
         </select>
       </label>
+      {zone.category === 'escalier' && zone.polygon && (
+        <button type="button" className="ed-small" onClick={() => updateZone(zone.id, { polygon: [...zone.polygon!.slice(2), ...zone.polygon!.slice(0, 2)] })}>
+          ⇅ Inverser le sens de montée
+        </button>
+      )}
+      {!['corridor', 'escalier', 'service'].includes(zone.category) && <>
       <h3>Atelier qui l'occupe</h3>
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
       <MultiSelect label="Spécialités" options={SPECIALTIES} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"
@@ -439,6 +456,7 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
       <label>Site web<input value={w?.website ?? ''} onChange={(e) => setWorkshop({ website: e.target.value || undefined })} /></label>
       <label>Instagram<input value={w?.instagram ?? ''} placeholder="@atelier" onChange={(e) => setWorkshop({ instagram: e.target.value || undefined })} /></label>
       {w && (online ? <Managers workshopId={w.id} /> : <p className="ed-muted">Les gérants se gèrent une fois Supabase branché.</p>)}
+      </>}
       <button type="button" className="ed-danger" onClick={onDelete}>Supprimer le local</button>
     </form>
   )

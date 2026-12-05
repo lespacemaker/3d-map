@@ -333,7 +333,13 @@ grant execute on function public.invite_admin(text) to authenticated;
 -- Catégorie « Ateliers privés » : les ateliers loués et les zones qui les regroupent. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'service'));
+
+
+-- Corridors et escaliers : deux nouvelles catégories de locaux, dessinables dans l'éditeur. Relançable.
+alter table public.zones drop constraint if exists zones_category_check;
+alter table public.zones add constraint zones_category_check
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'service'));
 
 
 
@@ -344,7 +350,7 @@ insert into public.floors (id, name, level) values ('etage2b', '2e · Mezzanine'
 insert into public.plan_versions (floor_id, path, aspect, note, is_active) values ('etage2b', 'bundled:etage2b.webp', 1.4386, 'Plans d''architecte, directive 11 (mai 2026)', true);
 insert into public.floors (id, name, level) values ('etage2c', 'Phase C', 2);
 insert into public.plan_versions (floor_id, path, aspect, note, is_active) values ('etage2c', 'bundled:etage2c.webp', 1.4386, 'Plans d''architecte, directive 11 (mai 2026)', true);
-insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101d', 'rdc', '101d', 'Corridor', 'service', 0.84550, 0.45689, '[[0.79,0.39],[0.93,0.39],[0.93,0.46],[0.855,0.46],[0.855,0.555],[0.79,0.555]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101d', 'rdc', '101d', 'Corridor', 'corridor', 0.84550, 0.45689, '[[0.79,0.39],[0.93,0.39],[0.93,0.46],[0.855,0.46],[0.855,0.555],[0.79,0.555]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-103b', 'rdc', '103b', 'Atelier bois / sablage', 'atelier', 0.69250, 0.84250, '[[0.595,0.78],[0.79,0.78],[0.79,0.905],[0.595,0.905]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-100', 'rdc', '100', 'Vestibule', 'service', 0.90250, 0.85750, '[[0.885,0.84],[0.92,0.84],[0.92,0.875],[0.885,0.875]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('rdc-101e', 'rdc', '101e', 'Serveurs', 'service', 0.81250, 0.89000, '[[0.79,0.875],[0.835,0.875],[0.835,0.905],[0.79,0.905]]'::jsonb);
@@ -390,7 +396,7 @@ insert into public.zones (id, floor_id, code, label, category, x, y, polygon) va
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-213', 'etage2b', '213', 'Moulage', 'atelier', 0.64000, 0.46000, '[[0.6,0.39],[0.68,0.39],[0.68,0.53],[0.6,0.53]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-131', 'etage2b', '131', 'Salle asc.', 'service', 0.29500, 0.64250, '[[0.27,0.62],[0.32,0.62],[0.32,0.665],[0.27,0.665]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-216', 'etage2b', '216', 'Wc', 'service', 0.39250, 0.49500, '[[0.38,0.47],[0.405,0.47],[0.405,0.52],[0.38,0.52]]'::jsonb);
-insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-217', 'etage2b', '217', 'Corridor', 'service', 0.39453, 0.55264, '[[0.405,0.39],[0.43,0.39],[0.43,0.645],[0.345,0.645],[0.345,0.52],[0.405,0.52]]'::jsonb);
+insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-217', 'etage2b', '217', 'Corridor', 'corridor', 0.39453, 0.55264, '[[0.405,0.39],[0.43,0.39],[0.43,0.645],[0.345,0.645],[0.345,0.52],[0.405,0.52]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210C', 'etage2b', '210C', 'Joaillerie', 'atelier', 0.45500, 0.43000, '[[0.43,0.39],[0.48,0.39],[0.48,0.47],[0.43,0.47]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-210D', 'etage2b', '210D', 'Plastique / hotte commmune', 'atelier', 0.50750, 0.43000, '[[0.48,0.39],[0.535,0.39],[0.535,0.47],[0.48,0.47]]'::jsonb);
 insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values ('etage2b-215', 'etage2b', '215', 'Wc', 'service', 0.39250, 0.43000, '[[0.38,0.39],[0.405,0.39],[0.405,0.47],[0.38,0.47]]'::jsonb);

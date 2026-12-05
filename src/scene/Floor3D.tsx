@@ -9,6 +9,7 @@ import { createPlanMaterial } from './planMaterial'
 import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
 import Garland from './Garland'
 import { parents } from '../lib/nesting'
+import Stairs from './Stairs'
 
 export type FloorState = 'focus' | 'dim' | 'hidden'
 
@@ -173,6 +174,9 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
             polygonOffsetFactor={-1}
           />
         </mesh>
+      ))}
+      {rooms.filter((z) => z.category === 'escalier').map((z) => (
+        <Stairs key={`st-${z.id}`} zone={z} opacity={opacity} active={z.id === selectedId || z.id === hovered} onClick={pick(z)} />
       ))}
       {rings.map((ring, i) => (
         <Garland key={i} ring={ring} y={showWalls ? 1.55 : 0.15} spacing={1.4} size={0.13} opacity={opacity} />

@@ -5,6 +5,8 @@ export const CATEGORY: Record<ZoneCategory, { label: string; color: string }> = 
   prive: { label: 'Ateliers privés', color: '#6b3fa0' },
   commun: { label: 'Espaces communs', color: '#1f7a4d' },
   bureau: { label: 'Bureaux', color: '#d4a017' },
+  corridor: { label: 'Corridors', color: '#8fa3b8' },
+  escalier: { label: 'Escaliers', color: '#4a5a6b' },
   service: { label: 'Services', color: '#7d8597' },
 }
 

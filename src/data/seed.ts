@@ -20,6 +20,8 @@ const BUREAU = /BUREAU/
 
 export function categorize(label: string): ZoneCategory {
   const l = label.toUpperCase()
+  if (/^CORRIDOR/.test(l)) return 'corridor'
+  if (/^ESCALIER/.test(l)) return 'escalier'
   if (SERVICE.test(l)) return 'service'
   if (/^ATELIERS$|^ESPACES RÉSERVÉS$/.test(l)) return 'prive'
   if (BUREAU.test(l)) return 'bureau'

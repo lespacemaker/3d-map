@@ -46,7 +46,7 @@ export default function App() {
   }, [])
 
   const labelled = useMemo(
-    () => new Set((data?.zones ?? []).filter((z) => showServices || z.category !== 'service').map((z) => z.id)),
+    () => new Set((data?.zones ?? []).filter((z) => showServices || !['service', 'corridor', 'escalier'].includes(z.category)).map((z) => z.id)),
     [data, showServices],
   )
   const nest = useMemo(() => parents(data?.zones ?? []), [data?.zones])

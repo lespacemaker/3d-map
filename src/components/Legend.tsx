@@ -13,7 +13,7 @@ export default function Legend({ showPrivate, onTogglePrivate, showServices, onT
   return (
     <aside className="legend">
       {(Object.keys(CATEGORY) as (keyof typeof CATEGORY)[])
-        .filter((k) => k !== 'service' && k !== 'prive')
+        .filter((k) => !['service', 'prive', 'corridor', 'escalier'].includes(k))
         .map((k) => (
           <div key={k} className="legend-row">
             <span className="dot" style={{ background: CATEGORY[k].color }} /> {CATEGORY[k].label}
@@ -24,7 +24,7 @@ export default function Legend({ showPrivate, onTogglePrivate, showServices, onT
         <span className="dot" style={{ background: CATEGORY.prive.color }} /> Ateliers privés
       </label>
       <label className="legend-row toggle">
-        <input type="checkbox" checked={showServices} onChange={onToggleServices} /> Services (WC, corridors…)
+        <input type="checkbox" checked={showServices} onChange={onToggleServices} /> Services, corridors, escaliers
       </label>
       <label className="legend-row toggle-plain">
         <input type="checkbox" checked={walls} onChange={onToggleWalls} /> Murs
