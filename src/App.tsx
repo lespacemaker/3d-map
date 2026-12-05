@@ -10,6 +10,7 @@ import Legend from './components/Legend'
 import Editor from './editor/Editor'
 import AdminGate from './editor/AdminGate'
 import ManagerPage from './manager/ManagerPage'
+import Recap from './admin/Recap'
 import { startSync } from './lib/sync'
 import { parents } from './lib/nesting'
 
@@ -63,6 +64,14 @@ export default function App() {
   if (!data || !original) return <div className="loading">🎄 Chargement de la carte…</div>
 
   if (hash === '#atelier') return <ManagerPage onExit={() => { location.hash = '' }} />
+
+  if (hash === '#recap') {
+    return (
+      <AdminGate onExit={() => { location.hash = '' }} enabled={data.source === 'supabase'}>
+        {(uid) => (uid ? <Recap userId={uid} /> : <div className="gate"><div className="gate-card">Le récapitulatif demande Supabase (pas disponible avec les données de démo).</div></div>)}
+      </AdminGate>
+    )
+  }
 
   if (hash === '#organisateur') {
     const exit = () => { location.hash = ''; if (view === 'out') setView('rdc') }

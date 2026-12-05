@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { grantAccess, listAccess, loadWorkshops, revokeAccess, type Access, type WorkshopCard } from '../lib/workshops'
+
+interface Profile { id: string; email: string; role: 'admin' | 'manager'; created_at: string }
+
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Récapitulatif organisateur (#recap) : ateliers, gérants, inscription, comptes et rôles. */
+export default function Recap({ userId }: { userId: string }) {
+  const [rows, setRows] = useState<WorkshopCard[] | null>(null)
+  const [access, setAccess] = useState<Access[]>([])
+  const [profiles, setProfiles] = useState<Profile[]>([])
+  const [err, setErr] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState<'all' | 'none' | 'pending' | 'ok'>('all')
+  const [tab, setTab] = useState<'ateliers' | 'comptes'>('ateliers')
+
+  const load = async () => {
+    try {
+      const [w, a, p] = await Promise.all([
+        loadWorkshops(userId, true),
+        listAccess(),
+        supabase!.from('profiles').select('id, email, role, created_at').order('created_at'),
+      ])
+      if (p.error) throw new Error(p.error.message)
+      setRows(w.sort((x, y) => (x.code || 'zzz' + x.name).localeCompare(y.code || 'zzz' + y.name, 'fr')))
+      setAccess(a)
+      setProfiles(p.data as Profile[])
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+  useEffect(() => { load() }, [])
+
+  const byWorkshop = useMemo(() => {
+    const m = new Map<string, Access[]>()
+    for (const a of access) m.set(a.workshopId, [...(m.get(a.workshopId) ?? []), a])
+    return m
+  }, [access])
+  const status = (w: WorkshopCard) => {
+    const a = byWorkshop.get(w.id) ?? []
+    return a.some((x) => !x.pending) ? 'ok' : a.length ? 'pending' : 'none'
+  }
+  const shown = (rows ?? []).filter((w) => {
+    if (filter !== 'all' && status(w) !== filter) return false
+    const n = norm(q.trim())
+    return !n || [w.code, w.name, w.place, w.specialties.join(' '), ...(byWorkshop.get(w.id) ?? []).map((a) => a.email)].some((v) => v && norm(v).includes(n))
+  })
+  const count = (s: string) => (rows ?? []).filter((w) => status(w) === s).length
+
+  const exportCsv = () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
+    const lines = [['Local', 'Emplacement', 'Atelier', 'Spécialités', 'Ateliers partagés', 'Gérants inscrits', 'Invitations en attente', 'Photos', 'Présentation'].map(esc).join(',')]
+    for (const w of rows ?? []) {
+      const a = byWorkshop.get(w.id) ?? []
+      lines.push([w.code, w.place, w.name, w.specialties.join(' · '), w.memberships.join(' · '),
+        a.filter((x) => !x.pending).map((x) => x.email).join(' '), a.filter((x) => x.pending).map((x) => x.email).join(' '),
+        String(w.photos.length), w.description ? 'oui' : 'non'].map(esc).join(','))
+    }
+    const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'ateliers-lespacemaker.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div className="mw">
+      <header className="mw-top">
+        <div>
+          <div className="mw-title">📋 Récapitulatif</div>
+          <div className="mw-sub">Ateliers, gérants et comptes</div>
+        </div>
+        <div className="mw-actions">
+          <a href="#organisateur">✏️ Éditeur du plan</a>
+          <a href="#atelier">🎨 Fiches des ateliers</a>
+          <a href="#">Voir la carte</a>
+        </div>
+      </header>
+      <main className="mw-main rc-main">
+        {err && <p className="gate-msg">{err}</p>}
+        <div className="rc-tabs">
+          <button className={tab === 'ateliers' ? 'on' : ''} onClick={() => setTab('ateliers')}>Ateliers ({rows?.length ?? '…'})</button>
+          <button className={tab === 'comptes' ? 'on' : ''} onClick={() => setTab('comptes')}>Comptes et admins ({profiles.length})</button>
+        </div>
+
+        {tab === 'ateliers' && (
+          <>
+            <div className="rc-bar">
+              <input type="search" placeholder="Chercher un atelier, un local, un courriel…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="rc-filters">
+                {([['all', 'Tous', rows?.length ?? 0], ['ok', 'Gérant inscrit', count('ok')], ['pending', 'Invitation en attente', count('pending')], ['none', 'Sans gérant', count('none')]] as const).map(([k, l, n]) => (
+                  <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} · {n}</button>
+                ))}
+              </div>
+              <button className="rc-export" onClick={exportCsv} disabled={!rows}>Exporter (CSV)</button>
+            </div>
+            {!rows && !err && <p>Chargement…</p>}
+            {rows && (
+              <div className="rc-scroll">
+                <table className="rc-table">
+                  <thead>
+                    <tr><th>Local</th><th>Atelier</th><th>Spécialités</th><th>Gérants</th><th>Fiche</th></tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((w) => <Row key={w.id} w={w} access={byWorkshop.get(w.id) ?? []} onChanged={load} />)}
+                  </tbody>
+                </table>
+                {shown.length === 0 && <p className="ed-muted">Aucun atelier ne correspond.</p>}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === 'comptes' && <Accounts profiles={profiles} me={userId} access={access} rows={rows ?? []} onChanged={load} />}
+      </main>
+    </div>
+  )
+}
+
+function Row({ w, access, onChanged }: { w: WorkshopCard; access: Access[]; onChanged: () => Promise<void> }) {
+  const [adding, setAdding] = useState(false)
+  const [email, setEmail] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const add = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMsg('Courriel invalide.')
+    try {
+      await grantAccess(w.id, email)
+      setEmail('')
+      setAdding(false)
+      setMsg(null)
+      await onChanged()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e))
+    }
+  }
+  const remove = async (mail: string) => {
+    try {
+      await revokeAccess(w.id, mail)
+      await onChanged()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <tr>
+      <td><strong>{w.code || '—'}</strong><div className="rc-place">{w.place.split(' · ').slice(-1)[0]}</div></td>
+      <td>{w.name}</td>
+      <td className="rc-small">{w.specialties.join(', ') || w.type}</td>
+      <td>
+        {access.length === 0 && <span className="rc-badge rc-none">Aucun</span>}
+        {access.map((a) => (
+          <div key={a.email} className="rc-person">
+            <span className={`rc-badge ${a.pending ? 'rc-pending' : 'rc-ok'}`}>{a.pending ? 'Invité' : 'Inscrit'}</span>
+            <span className="rc-email">{a.email}</span>
+            <button aria-label={`Retirer ${a.email}`} onClick={() => remove(a.email)}>×</button>
+          </div>
+        ))}
+        {adding ? (
+          <div className="rc-add">
+            <input type="email" autoFocus placeholder="courriel" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <button onClick={add}>OK</button>
+            <button onClick={() => { setAdding(false); setMsg(null) }}>Annuler</button>
+          </div>
+        ) : (
+          <button className="rc-link" onClick={() => setAdding(true)}>+ gérant</button>
+        )}
+        {msg && <div className="rc-msg">{msg}</div>}
+      </td>
+      <td className="rc-small">
+        {w.photos.length} photo{w.photos.length > 1 ? 's' : ''}
+        <br />
+        {w.description ? 'Présentation ✓' : <span className="rc-muted">Pas de présentation</span>}
+      </td>
+    </tr>
+  )
+}
+
+function Accounts({ profiles, me, access, rows, onChanged }: { profiles: Profile[]; me: string; access: Access[]; rows: WorkshopCard[]; onChanged: () => Promise<void> }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const admins = profiles.filter((p) => p.role === 'admin').length
+  const setRole = async (p: Profile, role: Profile['role']) => {
+    if (role === 'manager' && admins <= 1) return setMsg('Il faut garder au moins un admin.')
+    const r = await supabase!.from('profiles').update({ role }).eq('id', p.id).select('id')
+    if (r.error || !r.data?.length) return setMsg(r.error?.message ?? 'Changement refusé.')
+    setMsg(null)
+    await onChanged()
+  }
+  const names = (email: string) =>
+    access.filter((a) => !a.pending && a.email.toLowerCase() === email.toLowerCase()).map((a) => rows.find((w) => w.id === a.workshopId)?.name ?? a.workshopId)
+  return (
+    <div className="rc-scroll">
+      <p className="ed-muted">
+        Pour ajouter un admin : la personne crée d'abord son compte (bouton « 🎨 Mon atelier » ou « ✏️ Organisateur », puis « Créer un compte »).
+        Elle apparaît ici, et tu la passes en admin.
+      </p>
+      {msg && <p className="gate-msg">{msg}</p>}
+      <table className="rc-table">
+        <thead><tr><th>Courriel</th><th>Rôle</th><th>Ateliers gérés</th><th>Inscrit le</th></tr></thead>
+        <tbody>
+          {profiles.map((p) => (
+            <tr key={p.id}>
+              <td>{p.email}{p.id === me && <em className="rc-muted"> (toi)</em>}</td>
+              <td>
+                <select value={p.role} onChange={(e) => setRole(p, e.target.value as Profile['role'])}>
+                  <option value="admin">Admin</option>
+                  <option value="manager">Gérant</option>
+                </select>
+              </td>
+              <td className="rc-small">{names(p.email).join(', ') || <span className="rc-muted">—</span>}</td>
+              <td className="rc-small">{new Date(p.created_at).toLocaleDateString('fr-CA')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

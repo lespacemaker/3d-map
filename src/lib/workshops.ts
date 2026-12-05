@@ -12,6 +12,7 @@ export interface WorkshopCard {
   specialties: string[]
   memberships: string[]
   place: string
+  code: string
   photos: { id: string; path: string; url: string; caption: string; position: number }[]
 }
 
@@ -45,6 +46,7 @@ export async function loadWorkshops(uid: string, all: boolean): Promise<Workshop
       instagram: w.instagram ?? '',
       specialties: w.specialties ?? [],
       memberships: w.memberships ?? [],
+      code: z?.code ?? '',
       place: z ? [z.code && `Local ${z.code}`, z.label, FLOOR_NAMES[z.floor_id] ?? z.floor_id].filter(Boolean).join(' · ') : '',
       photos: (w.photos ?? [])
         .sort((a: any, b: any) => a.position - b.position)

@@ -274,6 +274,7 @@ export default function Editor({ data, original, onExit }: Props) {
         <div className="ed-actions">
           <button onClick={undo} disabled={!canUndo()} title="Annuler (Ctrl+Z)">↶ Annuler</button>
           <button onClick={redo} disabled={!canRedo()} title="Rétablir (Ctrl+Maj+Z)">↷ Rétablir</button>
+          {data.source === 'supabase' && <a className="ed-recap" href="#recap">📋 Récapitulatif</a>}
           <button className="ed-primary" onClick={onExit}>Voir en 3D →</button>
         </div>
       </header>

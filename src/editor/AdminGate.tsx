@@ -3,11 +3,14 @@ import { supabase } from '../lib/supabase'
 import { Login, NewPassword, useRole, useSession, Waiting } from '../auth/auth'
 
 /** Réserve l'éditeur aux administrateurs (le premier compte créé devient admin). */
-export default function AdminGate({ children, onExit, enabled }: { children: ReactNode; onExit: () => void; enabled: boolean }) {
+type Children = ReactNode | ((userId: string | null) => ReactNode)
+
+export default function AdminGate({ children, onExit, enabled }: { children: Children; onExit: () => void; enabled: boolean }) {
+  const render = (uid: string | null) => (typeof children === 'function' ? children(uid) : children)
   const { session, recovery, doneRecovery } = useSession()
   const role = useRole(session)
 
-  if (!supabase || !enabled) return <>{children}</>
+  if (!supabase || !enabled) return <>{render(null)}</>
   if (recovery && session) return <NewPassword onDone={doneRecovery} />
   if (session === undefined || (session && role === undefined)) return <Waiting />
   if (!session) return <Login title="🎄 Accès organisateur" note="Le tout premier compte créé devient administrateur." onExit={onExit} />
@@ -26,5 +29,5 @@ export default function AdminGate({ children, onExit, enabled }: { children: Rea
       </div>
     )
   }
-  return <>{children}</>
+  return <>{render(session.user.id)}</>
 }

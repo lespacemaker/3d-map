@@ -37,6 +37,9 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 
+**Récapitulatif** (`#recap`, bouton « 📋 Récapitulatif » dans l'éditeur) : tous les ateliers avec leurs gérants
+(inscrit ou invité), ajout ou retrait d'un gérant, export CSV, et onglet « Comptes et admins » pour passer un compte en admin.
+
 **Donner un atelier à un gérant** : dans l'éditeur, sélectionner le local, remplir le nom de l'atelier, puis ajouter
 le courriel du gérant. S'il n'a pas encore de compte, l'invitation s'applique quand il s'inscrit dans « Mon atelier ».
 
