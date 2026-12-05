@@ -37,6 +37,7 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 
+8. Catégorie « Ateliers privés » : exécuter `supabase/migrations/0008_prive.sql`.
 7. Invitations d'admin : exécuter `supabase/migrations/0007_admin_invites.sql`.
 
 **Récapitulatif** (`#recap`, bouton « 📋 Récapitulatif » dans l'éditeur) : tous les ateliers avec leurs gérants

@@ -1,7 +1,8 @@
 import type { ZoneCategory } from './types'
 
 export const CATEGORY: Record<ZoneCategory, { label: string; color: string }> = {
-  atelier: { label: 'Ateliers', color: '#c8102e' },
+  atelier: { label: 'Ateliers généraux', color: '#c8102e' },
+  prive: { label: 'Ateliers privés', color: '#6b3fa0' },
   commun: { label: 'Espaces communs', color: '#1f7a4d' },
   bureau: { label: 'Bureaux', color: '#d4a017' },
   service: { label: 'Services', color: '#7d8597' },

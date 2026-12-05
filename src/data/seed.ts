@@ -21,6 +21,7 @@ const BUREAU = /BUREAU/
 export function categorize(label: string): ZoneCategory {
   const l = label.toUpperCase()
   if (SERVICE.test(l)) return 'service'
+  if (/^ATELIERS$|^ESPACES RÉSERVÉS$/.test(l)) return 'prive'
   if (BUREAU.test(l)) return 'bureau'
   if (COMMUN.test(l)) return 'commun'
   return 'atelier'
@@ -51,14 +52,14 @@ const fromPlan: Zone[] = Object.entries(rooms as Record<string, { id: string; na
 
 const extras: Zone[] = EXTRA_ROOMS.map((e) => {
   const [x, y] = centroid(e.shape)
-  return { id: `${e.floorId}-${e.id}`, floorId: e.floorId, label: e.label, category: 'atelier', x, y, polygon: e.shape }
+  return { id: `${e.floorId}-${e.id}`, floorId: e.floorId, label: e.label, category: 'prive', x, y, polygon: e.shape }
 })
 
 const privates: Zone[] = PRIVATE_WORKSHOPS.map((w) => {
   const id = privateZoneId(w)
   const [x, y] = centroid(w.polygon)
   return {
-    id, floorId: w.floorId, code: w.code, label: `Atelier ${w.code}`, category: 'atelier', x, y, polygon: w.polygon,
+    id, floorId: w.floorId, code: w.code, label: `Atelier ${w.code}`, category: 'prive', x, y, polygon: w.polygon,
     workshop: { id: workshopId(id), name: w.name, type: typeFrom(specialtiesOf(w.type), w.type), specialties: specialtiesOf(w.type), memberships: [], photos: [] },
   }
 })

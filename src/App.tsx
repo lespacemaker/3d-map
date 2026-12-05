@@ -35,6 +35,7 @@ export default function App() {
   const [selected, setSelected] = useState<Zone | null>(null)
   const [showServices, setShowServices] = useState(false)
   const [showWalls, setShowWalls] = useState(true)
+  const [showPrivate, setShowPrivate] = useState(true)
 
   useEffect(() => {
     loadMapData().then((d) => {
@@ -54,6 +55,7 @@ export default function App() {
 
   const selectZone = (z: Zone | null) => {
     setSelected(z)
+    if (z?.category === 'prive') setShowPrivate(true)
     if (z && view !== z.floorId) setView(z.floorId)
   }
   const changeView = (v: FloorView) => {
@@ -86,7 +88,7 @@ export default function App() {
     <div className="app">
       <MapScene
         floors={data.floors}
-        zones={data.zones}
+        zones={showPrivate ? data.zones : data.zones.filter((z) => z.category !== 'prive')}
         walls={data.walls}
         labelled={labelled}
         showWalls={showWalls}
@@ -104,7 +106,7 @@ export default function App() {
         </div>
       )}
       {view !== 'out' && (
-        <Legend showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
+        <Legend showPrivate={showPrivate} onTogglePrivate={() => { setShowPrivate((p) => !p); if (current?.category === 'prive') setSelected(null) }} showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
       )}
       {current && (
         <ZonePanel

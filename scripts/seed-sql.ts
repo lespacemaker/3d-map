@@ -32,7 +32,7 @@ drop policy if exists "plans : admin" on storage.objects;
 drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'))
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0])
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
@@ -59,12 +59,12 @@ for (const w of SHARED_WORKSHOPS) {
 }
 out.push('\n-- ---------------------------------------------------------------- Ateliers partagés', ...shared.slice(2))
 // Ateliers privés (plan « Espaces réservés : 2nd ») : locaux + fiches, relançable
-const priv: string[] = [readFileSync(new URL('../supabase/migrations/0006_specialties.sql', import.meta.url), 'utf8'), '-- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
+const priv: string[] = [readFileSync(new URL('../supabase/migrations/0006_specialties.sql', import.meta.url), 'utf8') + readFileSync(new URL('../supabase/migrations/0008_prive.sql', import.meta.url), 'utf8').split('-- ateliers loués')[0], '-- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
 for (const w of PRIVATE_WORKSHOPS) {
   const zid = privateZoneId(w)
   const [x, y] = centroid(w.polygon)
-  priv.push(`insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values (${q(zid)}, ${q(w.floorId)}, ${q(w.code)}, ${q('Atelier ' + w.code)}, 'atelier', ${x.toFixed(5)}, ${y.toFixed(5)}, ${j(w.polygon)})
-  on conflict (id) do update set code = excluded.code, label = excluded.label, x = excluded.x, y = excluded.y, polygon = excluded.polygon;`)
+  priv.push(`insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values (${q(zid)}, ${q(w.floorId)}, ${q(w.code)}, ${q('Atelier ' + w.code)}, 'prive', ${x.toFixed(5)}, ${y.toFixed(5)}, ${j(w.polygon)})
+  on conflict (id) do update set code = excluded.code, label = excluded.label, category = excluded.category, x = excluded.x, y = excluded.y, polygon = excluded.polygon;`)
   const sp = specialtiesOf(w.type)
   for (const x of sp) if (!SPECIALTIES.includes(x)) throw new Error(`Spécialité hors liste : ${x} (${w.code})`)
   const arr = `array[${sp.map(q).join(', ')}]::text[]`

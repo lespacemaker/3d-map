@@ -67,7 +67,8 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
     for (const z of zones) {
       let n = 0
       for (let id = up.get(z.id); id && n < 5; id = up.get(id)) n++
-      d.set(z.id, n)
+      // les ateliers généraux et espaces communs passent toujours au-dessus des ateliers privés
+      d.set(z.id, n + (z.category === 'prive' ? 0 : 6))
     }
     return d
   }, [zones])
@@ -153,7 +154,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           key={z.id}
           geometry={roomGeoms.get(z.id)}
           rotation-x={-Math.PI / 2}
-          position-y={0.03 + (depth.get(z.id) ?? 0) * 0.04}
+          position-y={0.03 + (depth.get(z.id) ?? 0) * 0.02}
           renderOrder={2 + (depth.get(z.id) ?? 0)}
           onClick={pick(z)}
           onPointerOver={hover(z.id)}
@@ -189,9 +190,9 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           const active = z.id === hovered || z.id === selectedId
           if (!labelled.has(z.id) && !active) return null
           return (
-            <Html key={z.id} position={[x, 1.5, zz]} center zIndexRange={[active ? 60 : 50, 0]}>
+            <Html key={z.id} position={[x, 1.5, zz]} center zIndexRange={[active ? 60 : z.category === 'prive' ? 40 : 50, 0]}>
               <button
-                className={`pin${active ? ' pin-selected' : ''}${big ? ' pin-big' : ''}${z.category === 'service' ? ' pin-small' : ''}`}
+                className={`pin${active ? ' pin-selected' : ''}${big ? ' pin-big' : ''}${z.category === 'service' ? ' pin-small' : ''}${z.category === 'prive' ? ' pin-private' : ''}`}
                 style={{ ['--pin' as string]: CATEGORY[z.category].color }}
                 onClick={(e) => { e.stopPropagation(); onSelect(z) }}
                 onPointerEnter={() => setHovered(z.id)}
