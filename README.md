@@ -3,6 +3,8 @@
 Carte 3D interactive des ateliers de LESPACEMAKER, inspirée de
 [lespacemaker-carte](https://hepworks.github.io/lespacemaker-carte/).
 
+Vue d'ensemble des modules et de leurs échanges : [ARCHITECTURE.md](ARCHITECTURE.md).
+
 - **Vue publique** : le 2875 rue Hochelaga en 3D (Three.js) avec ses abords (rue Hochelaga, stationnement, voies ferrées, rue Wurtele), puis chaque étage avec ses locaux en volume, recherche, fiche de chaque local, thème de Noël (neige, guirlandes, sapin, couronnes).
 - Les contours des locaux sont relevés à la main sur les plans d'architecte : `src/data/building.ts`.
 - **Vue organisateur** (`#organisateur`) : éditeur 2D par étage pour dessiner, déplacer et supprimer les murs et les locaux (aimantation, angles droits, annuler/rétablir), et renseigner l'atelier de chaque local. En mode démo, les changements restent dans le navigateur. Connexion admin, upload et calage des plans avec historique, et choix des gérants de chaque atelier (par courriel).
