@@ -187,8 +187,24 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           <button className="floor-tag" onClick={() => onPickFloor(floor.id)}>{floor.name} →</button>
         </Html>
       )}
+      {zones.filter((z) => z.category === 'sortie').map((z) => {
+        const [x, zz] = toWorld([z.x, z.y])
+        return (
+          <group key={`exit-${z.id}`} position={[x, 0, zz]}>
+            <mesh position-y={2.1} castShadow>
+              <boxGeometry args={[0.9, 0.35, 0.12]} />
+              <meshStandardMaterial color="#12a150" emissive="#12a150" emissiveIntensity={0.6} transparent opacity={opacity} />
+            </mesh>
+            {state !== 'hidden' && !stacked && opacity > 0.5 && (
+              <Html position={[0, 2.6, 0]} center zIndexRange={[55, 0]}>
+                <button className="exit-sign" onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label}>🏃 SORTIE</button>
+              </Html>
+            )}
+          </group>
+        )
+      })}
       {interactive &&
-        zones.map((z) => {
+        zones.filter((z) => z.category !== 'sortie').map((z) => {
           const [x, zz] = toWorld([z.x, z.y])
           const big = z.polygon ? polygonArea(z.polygon) > 55 : false
           const active = z.id === hovered || z.id === selectedId

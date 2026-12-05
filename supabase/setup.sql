@@ -333,13 +333,13 @@ grant execute on function public.invite_admin(text) to authenticated;
 -- Catégorie « Ateliers privés » : les ateliers loués et les zones qui les regroupent. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
 
 
 -- Corridors et escaliers : deux nouvelles catégories de locaux, dessinables dans l'éditeur. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
 
 
 -- Réglages d'un escalier (monte ou descend, sens, orientation des marches). Relançable.
@@ -362,6 +362,11 @@ create policy "admin" on public.feedback for all using (public.is_admin()) with 
 
 grant insert on public.feedback to anon, authenticated;
 grant select, update, delete on public.feedback to authenticated;
+
+-- Sorties de secours : nouvelle catégorie de local (petit carré placé sur la porte). Relançable.
+alter table public.zones drop constraint if exists zones_category_check;
+alter table public.zones add constraint zones_category_check
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
 
 
 -- ---------------------------------------------------------------- Données de départ

@@ -363,3 +363,4 @@ button { font: inherit; cursor: pointer; }
 .rc-shared strong { width: 120px; }
 .rc-shared select { max-width: 320px; }
 .rc-shared button { border: 0; background: none; color: #c8102e; font-size: 18px; cursor: pointer; }
+.exit-sign { border: 2px solid #fff; background: #12a150; color: #fff; font: 800 10px/1 Inter, sans-serif; letter-spacing: .04em; padding: 4px 6px; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; }

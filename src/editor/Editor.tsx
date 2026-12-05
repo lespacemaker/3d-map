@@ -15,7 +15,7 @@ import { typeFrom } from '../data/options'
 import { useOptions } from '../lib/options'
 import type { Rect } from '../lib/plans'
 
-type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs'
+type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs' | 'exit'
 const AREA: Partial<Record<Tool, { label: string; category: ZoneCategory }>> = {
   zone: { label: 'Nouveau local', category: 'atelier' },
   corridor: { label: 'Corridor', category: 'corridor' },
@@ -37,6 +37,7 @@ interface Props {
 const HELP: Record<Tool, string> = {
   select: 'Clique sur un mur ou un local pour le choisir, puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
+  exit: 'Clique sur la porte pour placer une sortie de secours. Tu peux ensuite la déplacer ou la supprimer comme un local.',
   corridor: 'Clique autour du corridor. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
   stairs: "Clique les 4 coins de l'escalier. Les marches suivent sa longueur ; ensuite, choisis « monte » ou « descend » et inverse le sens si besoin.",
   zone: "Clique autour du local. Reclique sur le premier point (ou Entrée) pour fermer le contour. Pour un atelier privé, dessine-le à l'intérieur d'une zone « Ateliers » : il apparaîtra dans sa liste.",
@@ -143,6 +144,7 @@ export default function Editor({ data, original, onExit }: Props) {
       else if (e.key === 'l') setTool('zone')
       else if (e.key === 'c' && !mod) setTool('corridor')
       else if (e.key === 'e' && !mod) setTool('stairs')
+      else if (e.key === 'x' && !mod) setTool('exit')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -167,6 +169,16 @@ export default function Editor({ data, original, onExit }: Props) {
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return
     const p = toLocal(e)
+    if (tool === 'exit') {
+      const [cx, cy] = snap(p, e.altKey).p
+      const h = 0.45 // carré de 90 cm autour de la porte
+      const polygon = ([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]] as Pt[]).map(toNorm)
+      const id = newId('sortie')
+      const [x, y] = toNorm([cx, cy])
+      addZone({ id, floorId, label: 'Sortie de secours', category: 'sortie', x, y, polygon })
+      setSel({ kind: 'zone', id })
+      return
+    }
     if (tool === 'wall' || isArea(tool)) {
       const s = snap(p, e.altKey).p
       if (isArea(tool) && draft.length >= 3 && Math.hypot(s[0] - draft[0][0], s[1] - draft[0][1]) < 10 * px) return finishZone()
@@ -294,7 +306,7 @@ export default function Editor({ data, original, onExit }: Props) {
 
       <div className="ed-body">
         <aside className="ed-tools" aria-label="Outils">
-          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E']] as const).map(([t, icon, name, key]) => (
+          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E'], ['exit', '🚪', 'Sortie de secours', 'X']] as const).map(([t, icon, name, key]) => (
             <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)} title={`${name} (${key})`}>
               <span className="ed-icon">{icon}</span>{name}
             </button>
@@ -458,7 +470,7 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
           <p className="ed-muted">Par défaut, les marches suivent la longueur de l'escalier.</p>
         </div>
       )}
-      {!['corridor', 'escalier', 'service'].includes(zone.category) && <>
+      {!['corridor', 'escalier', 'sortie', 'service'].includes(zone.category) && <>
       <h3>Atelier qui l'occupe</h3>
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
       <MultiSelect label="Spécialités" options={opts.specialties} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"
