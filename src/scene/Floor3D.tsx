@@ -10,6 +10,7 @@ import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
 import Garland from './Garland'
 import { parents } from '../lib/nesting'
 import Stairs from './Stairs'
+import { rankOf } from '../lib/priority'
 
 export type FloorState = 'focus' | 'dim' | 'hidden'
 
@@ -69,7 +70,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
       let n = 0
       for (let id = up.get(z.id); id && n < 5; id = up.get(id)) n++
       // les ateliers généraux et espaces communs passent toujours au-dessus des ateliers privés
-      d.set(z.id, n + (z.category === 'prive' ? 0 : 6))
+      d.set(z.id, n + rankOf(z) * 6)
     }
     return d
   }, [zones])
@@ -155,7 +156,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           key={z.id}
           geometry={roomGeoms.get(z.id)}
           rotation-x={-Math.PI / 2}
-          position-y={0.03 + (depth.get(z.id) ?? 0) * 0.02}
+          position-y={0.03 + (depth.get(z.id) ?? 0) * 0.005}
           renderOrder={2 + (depth.get(z.id) ?? 0)}
           onClick={pick(z)}
           onPointerOver={hover(z.id)}

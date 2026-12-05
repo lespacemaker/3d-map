@@ -10,6 +10,7 @@ import { useSyncStatus } from '../lib/sync'
 import { supabase } from '../lib/supabase'
 import PlanPanel from './PlanPanel'
 import Managers from './Managers'
+import { byPriority } from '../lib/priority'
 import MultiSelect from '../components/MultiSelect'
 import { typeFrom } from '../data/options'
 import { useOptions } from '../lib/options'
@@ -35,7 +36,7 @@ interface Props {
 }
 
 const HELP: Record<Tool, string> = {
-  select: 'Clique sur un mur ou un local pour le choisir, puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
+  select: 'Clique sur un mur ou un local pour le choisir (reclique pour celui du dessous), puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
   exit: 'Clique sur la porte pour placer une sortie de secours. Tu peux ensuite la déplacer ou la supprimer comme un local.',
   corridor: 'Clique autour du corridor. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
@@ -188,8 +189,14 @@ export default function Editor({ data, original, onExit }: Props) {
     // sélection : un mur proche (prioritaire), sinon un local, sinon on déplace la vue
     const hitWall = walls.find((w) => w.points.some((q, i) => i > 0 && distToSegment(p, toM(w.points[i - 1]), toM(q)) < 6 * px))
     if (hitWall) { setSel({ kind: 'wall', id: hitWall.id }); return }
-    const hitZone = [...zones].reverse().find((z) => z.polygon && inside(p, z.polygon.map(toM)))
-    if (hitZone) { setSel({ kind: 'zone', id: hitZone.id }); return }
+    // locaux sous le clic, du plus prioritaire (sortie, escalier, corridor, plus petit local) au moins prioritaire ;
+    // recliquer au même endroit passe au suivant
+    const hits = zones.filter((z) => z.polygon && inside(p, z.polygon.map(toM))).sort(byPriority)
+    if (hits.length) {
+      const cur = sel?.kind === 'zone' ? hits.findIndex((z) => z.id === sel.id) : -1
+      setSel({ kind: 'zone', id: hits[(cur + 1) % hits.length].id })
+      return
+    }
     setSel(null)
     drag.current = { kind: 'pan', x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty }
     svg.current!.setPointerCapture(e.pointerId)
@@ -338,7 +345,7 @@ export default function Editor({ data, original, onExit }: Props) {
               {footprints.map((fp, i) => (
                 <polygon key={i} points={fp.map((p) => p.join(',')).join(' ')} fill="none" stroke="#8a2232" strokeWidth={0.3} />
               ))}
-              {zones.filter((z) => z.polygon).map((z) => {
+              {zones.filter((z) => z.polygon).sort((a, b) => byPriority(b, a)).map((z) => {
                 const pts = z.polygon!.map(toM)
                 const on = z.id === sel?.id
                 return (
@@ -393,7 +400,7 @@ export default function Editor({ data, original, onExit }: Props) {
               <h3>{floor?.name}</h3>
               <p>{walls.length} murs · {zones.length} locaux</p>
               <p className="ed-muted">{HELP[tool]}</p>
-              <p className="ed-muted">Raccourcis : V choisir, M mur, L local, Suppr effacer, Ctrl+Z annuler.</p>
+              <p className="ed-muted">Raccourcis : V choisir, M mur, L local, C corridor, E escalier, X sortie, Suppr effacer, Ctrl+Z annuler. Locaux superposés : le clic choisit d'abord sortie, escalier, corridor, puis le plus petit ; reclique pour passer au suivant.</p>
               {floor && <PlanPanel floor={floor} rect={rect} onRect={setRect} />}
             </div>
           )}
