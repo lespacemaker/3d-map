@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { IDP, supabase } from '../lib/supabase'
 import { Login, NewPassword, useRole, useSession, Waiting } from '../auth/auth'
 import MultiSelect from '../components/MultiSelect'
 import { useOptions } from '../lib/options'
@@ -36,7 +36,7 @@ export default function ManagerPage({ onExit }: { onExit: () => void }) {
     return (
       <Login
         title="🎨 Espace atelier"
-        note="Crée ton compte avec le courriel que tu as donné aux organisateurs : ton atelier y sera relié automatiquement."
+        note={IDP.provider ? `Connecte-toi avec ton compte ${IDP.name} : si son courriel est celui donné aux organisateurs, ton atelier y est relié automatiquement.` : "Crée ton compte avec le courriel que tu as donné aux organisateurs : ton atelier y sera relié automatiquement."}
         onExit={onExit}
       />
     )

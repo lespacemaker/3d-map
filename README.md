@@ -39,6 +39,7 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 
+13. Connexion Authentik : voir la section « Connexion Authentik » plus bas, puis exécuter `supabase/migrations/0014_authentik.sql`.
 12. Sorties de secours : exécuter `supabase/migrations/0013_sorties.sql`.
 11. Listes de choix modifiables : exécuter `supabase/migrations/0012_options.sql` ; onglet « Listes de choix » du récapitulatif.
 10. Retours des visiteurs : exécuter `supabase/migrations/0011_feedback.sql` ; ils se lisent dans le récapitulatif, onglet « Retours ».
@@ -80,3 +81,22 @@ L'ancien dépôt `QuentinDel/lespacemaker-carte-noel` (Netlify) n'est plus mis �
 
 Les positions des zones sont stockées en coordonnées normalisées (0 à 1) sur l'image du plan :
 un nouveau plan au même cadrage garde toutes les zones en place.
+
+## Connexion Authentik
+
+La carte se connecte par Authentik grâce au fournisseur OIDC personnalisé de Supabase (`custom:authentik`).
+
+1. **Authentik** : *Applications > Create with provider > OAuth2/OpenID*. Client confidentiel, redirect URI
+   `https://penpoibdegdrxlkoxlme.supabase.co/auth/v1/callback`, scopes `openid email profile`.
+   Depuis Authentik 2025.10, le scope `email` renvoie `email_verified: false` : sans `true`, Supabase ne rattache pas
+   un compte existant au même courriel. Si les courriels Authentik sont fiables, créer un *Scope Mapping* `email`
+   qui renvoie `"email_verified": True` et le mettre à la place de celui par défaut.
+2. **Supabase** : *Authentication > Providers > New Provider > Auto-discovery (OIDC)*, identifiant `custom:authentik`,
+   Client ID, Client Secret et issuer `https://<authentik>/application/o/<slug>/`.
+   Dans *URL Configuration*, l'adresse du site doit être dans les *Redirect URLs*.
+3. Exécuter `supabase/migrations/0014_authentik.sql` : seules les personnes invitées (admin ou gérant) peuvent créer
+   un compte, et le récapitulatif (onglet « Comptes et admins ») montre quels comptes sont liés à Authentik.
+4. Quand tous les comptes sont liés : `VITE_PASSWORD_LOGIN=off` dans `.env.production`, puis désactiver
+   *Email* dans *Authentication > Providers*.
+
+Le bouton est piloté par `VITE_IDP_PROVIDER` et `VITE_IDP_NAME` (`.env.production`).

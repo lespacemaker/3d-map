@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { IDP, supabase } from '../lib/supabase'
 import { addOption, removeOption, setOptionZone, useOptions } from '../lib/options'
 import { grantAccess, listAccess, loadWorkshops, revokeAccess, type Access, type WorkshopCard } from '../lib/workshops'
 
+interface Login { id: string; providers: string[]; last_sign_in_at: string | null }
 interface Profile { id: string; email: string; role: 'admin' | 'manager'; created_at: string }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -193,14 +194,34 @@ function Accounts({ profiles, me, access, rows, onChanged }: { profiles: Profile
     setMsg(null)
     await onChanged()
   }
+  const [logins, setLogins] = useState<Map<string, Login> | null>(null)
+  const [loginsMsg, setLoginsMsg] = useState<string | null>(null)
+  useEffect(() => {
+    if (!IDP.provider) return
+    supabase!.rpc('account_logins').then((r) => {
+      if (r.error) return setLoginsMsg(/account_logins/.test(r.error.message) ? "Lance le script migrations/0014_authentik.sql dans Supabase pour voir quels comptes sont liés à " + IDP.name + '.' : r.error.message)
+      setLogins(new Map((r.data as Login[]).map((l) => [l.id, l])))
+    })
+  }, [profiles])
+  const linked = (p: Profile) => !!logins?.get(p.id)?.providers.some((x) => x === IDP.provider || x === IDP.provider.replace(/^custom:/, ''))
+  const unlinked = logins ? profiles.filter((p) => !linked(p)) : []
   const names = (email: string) =>
     access.filter((a) => !a.pending && a.email.toLowerCase() === email.toLowerCase()).map((a) => rows.find((w) => w.id === a.workshopId)?.name ?? a.workshopId)
   return (
     <div className="rc-scroll">
       <InviteAdmin onChanged={onChanged} />
       {msg && <p className="gate-msg">{msg}</p>}
+      {loginsMsg && <p className="rc-note">{loginsMsg}</p>}
+      {logins && (
+        <p className="rc-note">
+          {unlinked.length === 0
+            ? `Tous les comptes sont liés à ${IDP.name}.`
+            : `${profiles.length - unlinked.length} compte${profiles.length - unlinked.length > 1 ? 's' : ''} sur ${profiles.length} lié${profiles.length - unlinked.length > 1 ? 's' : ''} à ${IDP.name}. ` +
+              `Les autres ne se sont pas encore connectés avec ${IDP.name}, ou leur courriel ${IDP.name} est différent : il faut le même courriel des deux côtés.`}
+        </p>
+      )}
       <table className="rc-table">
-        <thead><tr><th>Courriel</th><th>Rôle</th><th>Ateliers gérés</th><th>Inscrit le</th></tr></thead>
+        <thead><tr><th>Courriel</th><th>Rôle</th><th>Ateliers gérés</th>{logins && <th>{IDP.name}</th>}<th>Inscrit le</th></tr></thead>
         <tbody>
           {profiles.map((p) => (
             <tr key={p.id}>
@@ -212,6 +233,9 @@ function Accounts({ profiles, me, access, rows, onChanged }: { profiles: Profile
                 </select>
               </td>
               <td className="rc-small">{names(p.email).join(', ') || <span className="rc-muted">—</span>}</td>
+              {logins && (
+                <td>{linked(p) ? <span className="rc-badge rc-ok">Lié</span> : <span className="rc-badge rc-pending">Pas encore</span>}</td>
+              )}
               <td className="rc-small">{new Date(p.created_at).toLocaleDateString('fr-CA')}</td>
             </tr>
           ))}
@@ -237,15 +261,18 @@ function InviteAdmin({ onChanged }: { onChanged: () => Promise<void> }) {
 
   const message = (mail: string) =>
     `Bonjour ! Je t'ai ajouté·e comme organisateur·rice de la carte des ateliers LESPACEMAKER.\n` +
-    `Va sur ${SITE()}#organisateur, clique sur « Première fois ? Créer un compte » et utilise cette adresse : ${mail}\n` +
-    `Si tu as déjà un compte, connecte-toi simplement : tu as maintenant accès à l'éditeur et au récapitulatif (${SITE()}#recap).`
+    (IDP.provider
+      ? `Va sur ${SITE()}#organisateur et clique sur « Se connecter avec ${IDP.name} », avec le compte ${IDP.name} de l'adresse ${mail}.\n` +
+        `Tu auras accès à l'éditeur et au récapitulatif (${SITE()}#recap).`
+      : `Va sur ${SITE()}#organisateur, clique sur « Première fois ? Créer un compte » et utilise cette adresse : ${mail}\n` +
+        `Si tu as déjà un compte, connecte-toi simplement : tu as maintenant accès à l'éditeur et au récapitulatif (${SITE()}#recap).`)
 
   const invite = async () => {
     const mail = email.trim().toLowerCase()
     if (!/^\S+@\S+\.\S+$/.test(mail)) return setMsg('Courriel invalide.')
     const r = await supabase!.rpc('invite_admin', { mail })
     if (r.error) return setMsg(/invite_admin/.test(r.error.message) ? "Lance d'abord le script admins.sql dans Supabase." : r.error.message)
-    setMsg(r.data === 'promu' ? `${mail} avait déjà un compte : c'est maintenant un admin.` : `Invitation enregistrée : ${mail} deviendra admin en créant son compte.`)
+    setMsg(r.data === 'promu' ? `${mail} avait déjà un compte : c'est maintenant un admin.` : `Invitation enregistrée : ${mail} deviendra admin à sa première connexion.`)
     setCopied(false)
     setLast(mail)
     setEmail('')
