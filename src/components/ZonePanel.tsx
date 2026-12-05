@@ -1,5 +1,6 @@
 import type { Floor, Zone } from '../types'
 import { CATEGORY } from '../theme'
+import { SHARED_ATELIERS } from '../data/options'
 
 interface Props {
   zone: Zone
@@ -7,26 +8,40 @@ interface Props {
   /** Locaux dessinés à l'intérieur de celui-ci (ateliers privés d'une zone « Ateliers ») */
   inner: Zone[]
   parent?: Zone
+  /** Tous les locaux, pour relier un atelier aux ateliers partagés dont il fait partie */
+  all: Zone[]
   onPick: (z: Zone) => void
   onClose: () => void
 }
 
-export default function ZonePanel({ zone, floor, inner, parent, onPick, onClose }: Props) {
+export default function ZonePanel({ zone, floor, inner, parent, all, onPick, onClose }: Props) {
   const w = zone.workshop
   const cat = CATEGORY[zone.category]
   return (
     <aside className="panel" aria-label="Fiche du local">
       <button className="panel-close" onClick={onClose} aria-label="Fermer">×</button>
       <div className="panel-ribbon" style={{ background: cat.color }}>
-        {w?.type ?? cat.label.replace(/s$/, '')}
+        {w?.specialties?.[0] ?? w?.type ?? cat.label.replace(/s$/, '')}
       </div>
       <h2>{w?.name ?? zone.label}</h2>
       <div className="panel-meta">
-        {w && <span>{zone.label}</span>}
+        {w && zone.label !== `Atelier ${zone.code}` && <span>{zone.label}</span>}
         {zone.code && <span>Local {zone.code}</span>}
         {floor && <span>{floor.name}</span>}
         {parent && <button className="panel-up" onClick={() => onPick(parent)}>↑ {parent.workshop?.name ?? parent.label}</button>}
       </div>
+      {w?.specialties && w.specialties.length > 0 && (
+        <div className="panel-chips">{w.specialties.map((s) => <span key={s}>{s}</span>)}</div>
+      )}
+      {w?.memberships && w.memberships.length > 0 && (
+        <div className="panel-member">
+          <strong>Fait partie des ateliers</strong>
+          {w.memberships.map((m) => {
+            const target = all.find((z) => z.id === SHARED_ATELIERS.find((a) => a.name === m)?.zoneId)
+            return <button key={m} disabled={!target} onClick={() => target && onPick(target)}>{m}</button>
+          })}
+        </div>
+      )}
       {w?.description && <p className="panel-desc">{w.description}</p>}
       {w && w.photos.length > 0 && (
         <div className="panel-photos">

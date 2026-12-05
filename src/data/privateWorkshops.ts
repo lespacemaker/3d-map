@@ -66,4 +66,11 @@ export const PRIVATE_WORKSHOPS: PrivateWorkshop[] = [
   { floorId: 'etage2c', code: 'C013', name: 'Espace projet', type: 'Location temporaire', polygon: [[0.1641, 0.6817], [0.1934, 0.6817], [0.1934, 0.7264], [0.1641, 0.7264]] },
 ]
 
+const FIX: Record<string, string> = { 'métalurgie': 'Métallurgie', 'stop motion': 'Stop motion', 'verre néon': 'Verre néon', 'sérigraphie': 'Sérigraphie' }
+/** « Ébénisterie et CNC » → ['Ébénisterie', 'CNC'] ; les espaces projet et cases libres n'ont pas de spécialité. */
+export const specialtiesOf = (type: string) =>
+  /location|louer/i.test(type)
+    ? []
+    : type.split(/ et |, /).map((t) => t.trim()).filter(Boolean).map((t) => FIX[t.toLowerCase()] ?? t.charAt(0).toUpperCase() + t.slice(1))
+
 export const privateZoneId = (w: PrivateWorkshop) => `${w.floorId}-${w.code.toLowerCase()}`

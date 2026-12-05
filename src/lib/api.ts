@@ -15,7 +15,7 @@ export async function loadMapData(): Promise<MapData> {
     supabase.from('floors_public').select('*').order('level'),
     supabase
       .from('zones')
-      .select('id, floor_id, code, label, category, x, y, polygon, workshop:workshops(id, name, type, description, website, instagram, photos:workshop_photos(id, path, caption, position))'),
+      .select('id, floor_id, code, label, category, x, y, polygon, workshop:workshops(id, name, type, description, website, instagram, specialties, memberships, photos:workshop_photos(id, path, caption, position))'),
     supabase.from('walls').select('id, floor_id, points'),
   ])
   if (floorsRes.error || zonesRes.error || wallsRes.error) {
@@ -44,6 +44,8 @@ export async function loadMapData(): Promise<MapData> {
             description: w.description ?? undefined,
             website: w.website ?? undefined,
             instagram: w.instagram ?? undefined,
+            specialties: w.specialties ?? [],
+            memberships: w.memberships ?? [],
             photos: (w.photos ?? [])
               .sort((a: any, b: any) => a.position - b.position)
               .map((p: any) => ({ id: p.id, url: photoUrl(p.path), caption: p.caption ?? undefined })),

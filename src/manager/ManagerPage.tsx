@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Login, NewPassword, useRole, useSession, Waiting } from '../auth/auth'
+import MultiSelect from '../components/MultiSelect'
+import { SHARED_ATELIER_NAMES, SPECIALTIES } from '../data/options'
 import { addPhoto, loadWorkshops, removePhoto, saveWorkshop, updatePhotos, type WorkshopCard } from '../lib/workshops'
 
 const MAX_PHOTOS = 12
@@ -120,9 +122,10 @@ function CardEditor({ card, onChanged }: { card: WorkshopCard; onChanged: () => 
   return (
     <form className="mw-card" onSubmit={(e) => { e.preventDefault(); save() }}>
       {card.place && <div className="mw-place">📍 {card.place}</div>}
+      <label>Nom de l'atelier<input required value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <div className="mw-grid">
-        <label>Nom de l'atelier<input required value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label>Spécialité<input value={f.type} placeholder="ex. Céramique" onChange={(e) => set({ type: e.target.value })} /></label>
+        <MultiSelect label="Spécialités" options={SPECIALTIES} value={f.specialties} placeholder="Ajouter une spécialité…" onChange={(v) => set({ specialties: v })} />
+        <MultiSelect label="Fait partie des ateliers" options={SHARED_ATELIER_NAMES} value={f.memberships} placeholder="Ajouter un atelier…" onChange={(v) => set({ memberships: v })} />
       </div>
       <label>Présentation<textarea rows={5} value={f.description} placeholder="Ce que vous fabriquez, vos cours, vos heures d'ouverture…" onChange={(e) => set({ description: e.target.value })} /></label>
       <div className="mw-grid">

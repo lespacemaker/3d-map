@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { typeFrom } from '../data/options'
 
 /** Fiche d'atelier telle que le gérant la modifie (lecture et écriture directes dans Supabase). */
 export interface WorkshopCard {
@@ -8,6 +9,8 @@ export interface WorkshopCard {
   description: string
   website: string
   instagram: string
+  specialties: string[]
+  memberships: string[]
   place: string
   photos: { id: string; path: string; url: string; caption: string; position: number }[]
 }
@@ -26,7 +29,7 @@ export async function loadWorkshops(uid: string, all: boolean): Promise<Workshop
   }
   let q = supabase!
     .from('workshops')
-    .select('id, name, type, description, website, instagram, zone:zones(label, code, floor_id), photos:workshop_photos(id, path, caption, position)')
+    .select('id, name, type, description, website, instagram, specialties, memberships, zone:zones(label, code, floor_id), photos:workshop_photos(id, path, caption, position)')
     .order('name')
   if (ids) q = q.in('id', ids)
   const r = await q
@@ -40,6 +43,8 @@ export async function loadWorkshops(uid: string, all: boolean): Promise<Workshop
       description: w.description ?? '',
       website: w.website ?? '',
       instagram: w.instagram ?? '',
+      specialties: w.specialties ?? [],
+      memberships: w.memberships ?? [],
       place: z ? [z.code && `Local ${z.code}`, z.label, FLOOR_NAMES[z.floor_id] ?? z.floor_id].filter(Boolean).join(' · ') : '',
       photos: (w.photos ?? [])
         .sort((a: any, b: any) => a.position - b.position)
@@ -54,7 +59,7 @@ export async function saveWorkshop(w: WorkshopCard) {
   const website = w.website.trim() && !/^https?:\/\//i.test(w.website.trim()) ? `https://${w.website.trim()}` : w.website
   const r = await supabase!
     .from('workshops')
-    .update({ name: w.name.trim() || 'Atelier', type: w.type.trim() || 'Atelier', description: clean(w.description), website: clean(website), instagram: clean(w.instagram), updated_at: new Date().toISOString() })
+    .update({ name: w.name.trim() || 'Atelier', type: typeFrom(w.specialties, w.type.trim() || 'Atelier'), specialties: w.specialties, memberships: w.memberships, description: clean(w.description), website: clean(website), instagram: clean(w.instagram), updated_at: new Date().toISOString() })
     .eq('id', w.id)
     .select('id')
   if (r.error) throw new Error(r.error.message)

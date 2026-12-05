@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { centroid } from '../src/data/building.ts'
 import { demoData } from '../src/data/seed.ts'
 import { SHARED_WEBSITE, SHARED_WORKSHOPS } from '../src/data/sharedWorkshops.ts'
-import { PRIVATE_WORKSHOPS, privateZoneId } from '../src/data/privateWorkshops.ts'
+import { PRIVATE_WORKSHOPS, privateZoneId, specialtiesOf } from '../src/data/privateWorkshops.ts'
+import { SPECIALTIES, typeFrom } from '../src/data/options.ts'
 
 const q = (s: unknown) => (s === undefined || s === null ? 'null' : `'${String(s).replace(/'/g, "''")}'`)
 const j = (v: unknown) => (v === undefined ? 'null' : `${q(JSON.stringify(v))}::jsonb`)
@@ -30,7 +31,7 @@ drop policy if exists "plans : admin" on storage.objects;
 drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'))
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'))
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
@@ -57,16 +58,19 @@ for (const w of SHARED_WORKSHOPS) {
 }
 out.push('\n-- ---------------------------------------------------------------- Ateliers partagés', ...shared.slice(2))
 // Ateliers privés (plan « Espaces réservés : 2nd ») : locaux + fiches, relançable
-const priv: string[] = ['-- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
+const priv: string[] = [readFileSync(new URL('../supabase/migrations/0006_specialties.sql', import.meta.url), 'utf8'), '-- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
 for (const w of PRIVATE_WORKSHOPS) {
   const zid = privateZoneId(w)
   const [x, y] = centroid(w.polygon)
   priv.push(`insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values (${q(zid)}, ${q(w.floorId)}, ${q(w.code)}, ${q('Atelier ' + w.code)}, 'atelier', ${x.toFixed(5)}, ${y.toFixed(5)}, ${j(w.polygon)})
   on conflict (id) do update set code = excluded.code, label = excluded.label, x = excluded.x, y = excluded.y, polygon = excluded.polygon;`)
-  priv.push(`insert into public.workshops (id, zone_id, name, type) values (${q('atelier-' + zid)}, ${q(zid)}, ${q(w.name)}, ${q(w.type)})
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;`)
+  const sp = specialtiesOf(w.type)
+  for (const x of sp) if (!SPECIALTIES.includes(x)) throw new Error(`Spécialité hors liste : ${x} (${w.code})`)
+  const arr = `array[${sp.map(q).join(', ')}]::text[]`
+  priv.push(`insert into public.workshops (id, zone_id, name, type, specialties) values (${q('atelier-' + zid)}, ${q(zid)}, ${q(w.name)}, ${q(typeFrom(sp, w.type))}, ${arr})
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;`)
 }
-out.push('\n-- ---------------------------------------------------------------- Ateliers privés', ...priv.slice(2).filter((l) => l.startsWith('insert into public.workshops')))
+out.push('\n-- ---------------------------------------------------------------- Ateliers privés', ...priv.slice(3).filter((l) => l.startsWith('insert into public.workshops')))
 writeFileSync(new URL('../supabase/setup.sql', import.meta.url), out.join('\n') + '\n')
 writeFileSync(new URL('../supabase/ateliers-prives.sql', import.meta.url), priv.join('\n') + '\n')
 writeFileSync(new URL('../supabase/ateliers-partages.sql', import.meta.url), shared.join('\n') + '\n')

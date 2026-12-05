@@ -103,6 +103,7 @@ export default function App() {
           floor={data.floors.find((f) => f.id === current.floorId)}
           inner={data.zones.filter((z) => nest.get(z.id) === current.id)}
           parent={data.zones.find((z) => z.id === nest.get(current.id))}
+          all={data.zones}
           onPick={selectZone}
           onClose={() => setSelected(null)}
         />

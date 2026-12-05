@@ -10,6 +10,8 @@ import { useSyncStatus } from '../lib/sync'
 import { supabase } from '../lib/supabase'
 import PlanPanel from './PlanPanel'
 import Managers from './Managers'
+import MultiSelect from '../components/MultiSelect'
+import { SHARED_ATELIER_NAMES, SPECIALTIES, typeFrom } from '../data/options'
 import type { Rect } from '../lib/plans'
 
 type Tool = 'select' | 'wall' | 'zone'
@@ -428,7 +430,10 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
       </label>
       <h3>Atelier qui l'occupe</h3>
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
-      <label>Spécialité<input value={w?.type ?? ''} placeholder="ex. Ébénisterie" onChange={(e) => setWorkshop({ type: e.target.value })} /></label>
+      <MultiSelect label="Spécialités" options={SPECIALTIES} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"
+        onChange={(v) => setWorkshop({ specialties: v, type: typeFrom(v, w?.type && !w.specialties?.length ? w.type : 'Atelier') })} />
+      <MultiSelect label="Fait partie des ateliers" options={SHARED_ATELIER_NAMES} value={w?.memberships ?? []} placeholder="Ajouter un atelier…"
+        onChange={(v) => setWorkshop({ memberships: v })} />
       <label>Description<textarea rows={3} value={w?.description ?? ''} onChange={(e) => setWorkshop({ description: e.target.value })} /></label>
       <label>Site web<input value={w?.website ?? ''} onChange={(e) => setWorkshop({ website: e.target.value || undefined })} /></label>
       <label>Instagram<input value={w?.instagram ?? ''} placeholder="@atelier" onChange={(e) => setWorkshop({ instagram: e.target.value || undefined })} /></label>

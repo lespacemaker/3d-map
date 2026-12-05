@@ -281,6 +281,10 @@ end $$;
 grant select, insert, update, delete on public.workshop_invites to authenticated;
 grant execute on function public.workshop_access(), public.grant_workshop(text, text), public.revoke_workshop(text, text) to authenticated;
 
+-- Spécialités (liste fermée) et ateliers partagés dont l'atelier fait partie. Relançable.
+alter table public.workshops add column if not exists specialties text[] not null default '{}';
+alter table public.workshops add column if not exists memberships text[] not null default '{}';
+
 
 -- ---------------------------------------------------------------- Données de départ
 insert into public.floors (id, name, level) values ('rdc', 'Rez', 0);
@@ -747,107 +751,107 @@ insert into public.workshop_photos (workshop_id, path, position)
   and not exists (select 1 from public.workshop_photos p where p.workshop_id = workshops.id and p.path = 'https://www.lespacemaker.com/wp-content/uploads/2021/12/101-electronique-1024x512.png');
 
 -- ---------------------------------------------------------------- Ateliers privés
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a001', 'etage2b-a001', 'Antoine Gauthier', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a002', 'etage2b-a002', 'Isabelle Cardin + Anne-Sophie', 'Céramique')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a003', 'etage2b-a003', 'Samantha Vila', 'Art visuel et sérigraphie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a004', 'etage2b-a004', 'Alaric, Geoffroy & Camille', 'Prototypage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a005', 'etage2b-a005', 'Silvano Mercado', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a006', 'etage2b-a006', 'Silvano Mercado', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a007', 'etage2b-a007', 'Magali Huchet', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a008', 'etage2b-a008', 'Anne Devautour', 'Sculpture')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a009', 'etage2b-a009', 'Fabien Collet', 'Stop Motion')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a010', 'etage2b-a010', 'Ben Merle', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a011', 'etage2b-a011', 'Pierre Lusignan + Loic', 'Lutherie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a012', 'etage2b-a012', 'Rich Schaaf', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a013', 'etage2b-a013', 'Louis Dorval', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a014', 'etage2b-a014', 'Daniel Leather', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a015', 'etage2b-a015', 'Kirsten Weisenburger', 'Rédaction')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a016', 'etage2b-a016', 'Jody McIntyre', 'Conception')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a017', 'etage2b-a017', 'Disponible à la location', 'Atelier à louer')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-a018', 'etage2b-a018', 'Sara Beujékian', 'Bijouterie et Céramique')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b001', 'etage2b-b001', 'Sébastien Gaudette', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b002', 'etage2b-b002', 'Carlos', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b003', 'etage2b-b003', 'Gabriel Daveluy Fletcher', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b004', 'etage2b-b004', 'Jerome MTL Abramo', 'Ébénisterie et CNC')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b005', 'etage2b-b005', 'Cameron Samios', 'Moulage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b006', 'etage2b-b006', 'Guillaume Duval', 'Prototypage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b007', 'etage2b-b007', 'Vincent Roy', 'Dessin et Conception')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b008', 'etage2b-b008', 'Allan Brown', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b009', 'etage2b-b009', 'Cédric Néret', 'Ébénisterie et Tournage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b010', 'etage2b-b010', 'Patrick Yeon', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b011', 'etage2b-b011', 'Lucas Abouchaar', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b012', 'etage2b-b012', 'Lala Mestre', 'Ébénisterie et Vitrail et Dessin')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b013', 'etage2b-b013', 'Sophie Morin', 'Céramique')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b014', 'etage2b-b014', 'Malou Laplace, Margaux Le Fevre', 'Céramique')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b015', 'etage2b-b015', 'Catherine Thibaut, Marianne Lef', 'Céramique')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b016', 'etage2b-b016', 'Frederic Dupuis', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b017', 'etage2b-b017', 'Baptiste Le Gars', 'Cuir')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b018', 'etage2b-b018', 'Charles Valcourt', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b019', 'etage2b-b019', 'Marc-André Marsolais', 'Ébénisterie')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b020', 'etage2b-b020', 'Julie McKenzie', 'Cuir')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2b-b021', 'etage2b-b021', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c001', 'etage2c-c001', 'Dorothée Bouliane', 'Verre')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c002', 'etage2c-c002', 'Richard Lussier', 'Usinage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c003', 'etage2c-c003', 'Luc Turcotte', 'Prototypage')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c004', 'etage2c-c004', 'François Xavier Mignault', 'Verre Néon')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c005', 'etage2c-c005', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c006', 'etage2c-c006', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c007', 'etage2c-c007', 'François Bujold', 'Prototypage et Impression 3D')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c008', 'etage2c-c008', 'Arnaud Carignan', 'Couture et Cuir')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c009', 'etage2c-c009', 'Craig Therrien', 'Art visuel')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c010', 'etage2c-c010', 'Olivier Heaps', 'Ébénisterie et Métalurgie et CNC')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c011', 'etage2c-c011', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c012', 'etage2c-c012', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
-insert into public.workshops (id, zone_id, name, type) values ('atelier-etage2c-c013', 'etage2c-c013', 'Espace projet', 'Location temporaire')
-  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a001', 'etage2b-a001', 'Antoine Gauthier', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a002', 'etage2b-a002', 'Isabelle Cardin + Anne-Sophie', 'Céramique', array['Céramique']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a003', 'etage2b-a003', 'Samantha Vila', 'Art visuel, Sérigraphie', array['Art visuel', 'Sérigraphie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a004', 'etage2b-a004', 'Alaric, Geoffroy & Camille', 'Prototypage', array['Prototypage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a005', 'etage2b-a005', 'Silvano Mercado', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a006', 'etage2b-a006', 'Silvano Mercado', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a007', 'etage2b-a007', 'Magali Huchet', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a008', 'etage2b-a008', 'Anne Devautour', 'Sculpture', array['Sculpture']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a009', 'etage2b-a009', 'Fabien Collet', 'Stop motion', array['Stop motion']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a010', 'etage2b-a010', 'Ben Merle', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a011', 'etage2b-a011', 'Pierre Lusignan + Loic', 'Lutherie', array['Lutherie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a012', 'etage2b-a012', 'Rich Schaaf', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a013', 'etage2b-a013', 'Louis Dorval', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a014', 'etage2b-a014', 'Daniel Leather', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a015', 'etage2b-a015', 'Kirsten Weisenburger', 'Rédaction', array['Rédaction']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a016', 'etage2b-a016', 'Jody McIntyre', 'Conception', array['Conception']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a017', 'etage2b-a017', 'Disponible à la location', 'Atelier à louer', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-a018', 'etage2b-a018', 'Sara Beujékian', 'Bijouterie, Céramique', array['Bijouterie', 'Céramique']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b001', 'etage2b-b001', 'Sébastien Gaudette', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b002', 'etage2b-b002', 'Carlos', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b003', 'etage2b-b003', 'Gabriel Daveluy Fletcher', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b004', 'etage2b-b004', 'Jerome MTL Abramo', 'Ébénisterie, CNC', array['Ébénisterie', 'CNC']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b005', 'etage2b-b005', 'Cameron Samios', 'Moulage', array['Moulage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b006', 'etage2b-b006', 'Guillaume Duval', 'Prototypage', array['Prototypage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b007', 'etage2b-b007', 'Vincent Roy', 'Dessin, Conception', array['Dessin', 'Conception']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b008', 'etage2b-b008', 'Allan Brown', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b009', 'etage2b-b009', 'Cédric Néret', 'Ébénisterie, Tournage', array['Ébénisterie', 'Tournage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b010', 'etage2b-b010', 'Patrick Yeon', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b011', 'etage2b-b011', 'Lucas Abouchaar', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b012', 'etage2b-b012', 'Lala Mestre', 'Ébénisterie, Vitrail, Dessin', array['Ébénisterie', 'Vitrail', 'Dessin']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b013', 'etage2b-b013', 'Sophie Morin', 'Céramique', array['Céramique']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b014', 'etage2b-b014', 'Malou Laplace, Margaux Le Fevre', 'Céramique', array['Céramique']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b015', 'etage2b-b015', 'Catherine Thibaut, Marianne Lef', 'Céramique', array['Céramique']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b016', 'etage2b-b016', 'Frederic Dupuis', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b017', 'etage2b-b017', 'Baptiste Le Gars', 'Cuir', array['Cuir']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b018', 'etage2b-b018', 'Charles Valcourt', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b019', 'etage2b-b019', 'Marc-André Marsolais', 'Ébénisterie', array['Ébénisterie']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b020', 'etage2b-b020', 'Julie McKenzie', 'Cuir', array['Cuir']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2b-b021', 'etage2b-b021', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c001', 'etage2c-c001', 'Dorothée Bouliane', 'Verre', array['Verre']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c002', 'etage2c-c002', 'Richard Lussier', 'Usinage', array['Usinage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c003', 'etage2c-c003', 'Luc Turcotte', 'Prototypage', array['Prototypage']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c004', 'etage2c-c004', 'François Xavier Mignault', 'Verre néon', array['Verre néon']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c005', 'etage2c-c005', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c006', 'etage2c-c006', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c007', 'etage2c-c007', 'François Bujold', 'Prototypage, Impression 3D', array['Prototypage', 'Impression 3D']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c008', 'etage2c-c008', 'Arnaud Carignan', 'Couture, Cuir', array['Couture', 'Cuir']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c009', 'etage2c-c009', 'Craig Therrien', 'Art visuel', array['Art visuel']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c010', 'etage2c-c010', 'Olivier Heaps', 'Ébénisterie, Métallurgie, CNC', array['Ébénisterie', 'Métallurgie', 'CNC']::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c011', 'etage2c-c011', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c012', 'etage2c-c012', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;
+insert into public.workshops (id, zone_id, name, type, specialties) values ('atelier-etage2c-c013', 'etage2c-c013', 'Espace projet', 'Location temporaire', array[]::text[])
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type, specialties = excluded.specialties;

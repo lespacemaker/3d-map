@@ -2,7 +2,8 @@ import rooms from './rooms.json' with { type: 'json' }
 import type { Floor, MapData, Wall, Zone, ZoneCategory } from '../types.ts'
 import { centroid, EXTRA_ROOMS, ROOM_SHAPES } from './building.ts'
 import { SHARED_WEBSITE, SHARED_WORKSHOPS, workshopId } from './sharedWorkshops.ts'
-import { PRIVATE_WORKSHOPS, privateZoneId } from './privateWorkshops.ts'
+import { PRIVATE_WORKSHOPS, privateZoneId, specialtiesOf } from './privateWorkshops.ts'
+import { typeFrom } from './options.ts'
 
 const base = import.meta.env?.BASE_URL ?? '/'
 
@@ -58,7 +59,7 @@ const privates: Zone[] = PRIVATE_WORKSHOPS.map((w) => {
   const [x, y] = centroid(w.polygon)
   return {
     id, floorId: w.floorId, code: w.code, label: `Atelier ${w.code}`, category: 'atelier', x, y, polygon: w.polygon,
-    workshop: { id: workshopId(id), name: w.name, type: w.type, photos: [] },
+    workshop: { id: workshopId(id), name: w.name, type: typeFrom(specialtiesOf(w.type), w.type), specialties: specialtiesOf(w.type), memberships: [], photos: [] },
   }
 })
 

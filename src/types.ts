@@ -28,6 +28,10 @@ export interface Workshop {
   description?: string
   website?: string
   instagram?: string
+  /** Spécialités choisies dans la liste fermée */
+  specialties?: string[]
+  /** Ateliers partagés dont fait partie cet atelier (Bois, Métal…) */
+  memberships?: string[]
   photos: Photo[]
 }
 
