@@ -11,6 +11,7 @@ import Editor from './editor/Editor'
 import AdminGate from './editor/AdminGate'
 import ManagerPage from './manager/ManagerPage'
 import Recap from './admin/Recap'
+import Feedback from './components/Feedback'
 import { startSync } from './lib/sync'
 import { parents } from './lib/nesting'
 
@@ -107,6 +108,12 @@ export default function App() {
       )}
       {view !== 'out' && (
         <Legend showPrivate={showPrivate} onTogglePrivate={() => { setShowPrivate((p) => !p); if (current?.category === 'prive') setSelected(null) }} showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
+      )}
+      {data.source === 'supabase' && (
+        <Feedback
+          raised={view !== 'out'}
+          context={[view === 'out' ? 'Extérieur' : view === 'all' ? 'Tous les étages' : data.floors.find((f) => f.id === view)?.name, current && (current.workshop?.name ?? current.label) + (current.code ? ` (${current.code})` : '')].filter(Boolean).join(' · ')}
+        />
       )}
       {current && (
         <ZonePanel

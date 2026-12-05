@@ -14,7 +14,7 @@ export default function Recap({ userId }: { userId: string }) {
   const [err, setErr] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'none' | 'pending' | 'ok'>('all')
-  const [tab, setTab] = useState<'ateliers' | 'comptes'>('ateliers')
+  const [tab, setTab] = useState<'ateliers' | 'comptes' | 'retours'>('ateliers')
 
   const load = async () => {
     try {
@@ -84,6 +84,7 @@ export default function Recap({ userId }: { userId: string }) {
         <div className="rc-tabs">
           <button className={tab === 'ateliers' ? 'on' : ''} onClick={() => setTab('ateliers')}>Ateliers ({rows?.length ?? '…'})</button>
           <button className={tab === 'comptes' ? 'on' : ''} onClick={() => setTab('comptes')}>Comptes et admins ({profiles.length})</button>
+          <button className={tab === 'retours' ? 'on' : ''} onClick={() => setTab('retours')}>Retours</button>
         </div>
 
         {tab === 'ateliers' && (
@@ -114,6 +115,7 @@ export default function Recap({ userId }: { userId: string }) {
           </>
         )}
 
+        {tab === 'retours' && <Feedbacks />}
         {tab === 'comptes' && <Accounts profiles={profiles} me={userId} access={access} rows={rows ?? []} onChanged={load} />}
       </main>
     </div>
@@ -285,6 +287,56 @@ function InviteAdmin({ onChanged }: { onChanged: () => Promise<void> }) {
         </div>
       )}
       <p className="ed-muted">Le site n'envoie pas de courriel lui-même : copie le message et envoie-le à la personne. Tu peux aussi passer en admin un compte déjà inscrit avec le menu « Rôle » ci-dessous.</p>
+    </div>
+  )
+}
+
+interface FeedbackRow { id: string; message: string; email: string | null; context: string | null; done: boolean; created_at: string }
+
+function Feedbacks() {
+  const [rows, setRows] = useState<FeedbackRow[] | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [showDone, setShowDone] = useState(false)
+  const load = async () => {
+    const r = await supabase!.from('feedback').select('*').order('created_at', { ascending: false })
+    if (r.error) setMsg(/feedback/.test(r.error.message) ? "Lance d'abord le script retours.sql dans Supabase." : r.error.message)
+    else setRows(r.data as FeedbackRow[])
+  }
+  useEffect(() => { load() }, [])
+  const toggle = async (f: FeedbackRow) => {
+    const r = await supabase!.from('feedback').update({ done: !f.done }).eq('id', f.id)
+    if (r.error) return setMsg(r.error.message)
+    load()
+  }
+  const remove = async (f: FeedbackRow) => {
+    const r = await supabase!.from('feedback').delete().eq('id', f.id)
+    if (r.error) return setMsg(r.error.message)
+    load()
+  }
+  const shown = (rows ?? []).filter((f) => showDone || !f.done)
+  const doneCount = (rows ?? []).filter((f) => f.done).length
+  return (
+    <div className="rc-scroll">
+      {msg && <p className="gate-msg">{msg}</p>}
+      <div className="rc-filters" style={{ padding: 8 }}>
+        <button className={!showDone ? 'on' : ''} onClick={() => setShowDone(false)}>À traiter · {(rows?.length ?? 0) - doneCount}</button>
+        <button className={showDone ? 'on' : ''} onClick={() => setShowDone(true)}>Tous · {rows?.length ?? 0}</button>
+      </div>
+      {rows && shown.length === 0 && <p className="ed-muted" style={{ padding: 8 }}>Aucun retour pour l'instant.</p>}
+      {shown.map((f) => (
+        <div key={f.id} className={`fb-item${f.done ? ' fb-done' : ''}`}>
+          <div className="fb-meta">
+            {new Date(f.created_at).toLocaleString('fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}
+            {f.context && <> · {f.context}</>}
+            {f.email && <> · <a href={`mailto:${f.email}`}>{f.email}</a></>}
+          </div>
+          <p>{f.message}</p>
+          <div className="fb-actions">
+            <button onClick={() => toggle(f)}>{f.done ? 'Remettre à traiter' : '✓ Traité'}</button>
+            <button onClick={() => remove(f)}>Supprimer</button>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

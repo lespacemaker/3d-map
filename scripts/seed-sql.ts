@@ -17,7 +17,7 @@ out.push(`
 -- Remise à zéro : le script peut être relancé sans erreur (il recrée tout).
 drop trigger if exists on_auth_user_created on auth.users;
 drop view if exists public.floors_public;
-drop table if exists public.admin_invites, public.workshop_invites, public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
+drop table if exists public.feedback, public.admin_invites, public.workshop_invites, public.walls, public.workshop_photos, public.workshop_managers, public.workshops,
   public.zones, public.plan_versions, public.floors, public.profiles cascade;
 drop function if exists public.handle_new_user() cascade;
 drop function if exists public.is_admin() cascade;
@@ -32,7 +32,7 @@ drop policy if exists "plans : admin" on storage.objects;
 drop policy if exists "photos : admin" on storage.objects;
 drop policy if exists "photos : gérant" on storage.objects;
 `)
-out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0], mig('0009_circulations.sql').split('-- les corridors')[0], mig('0010_stairs.sql'))
+out.push(mig('0001_init.sql'), mig('0002_walls.sql'), mig('0003_plan_versions.sql'), mig('0004_grants.sql'), mig('0005_managers.sql'), mig('0006_specialties.sql'), mig('0007_admin_invites.sql'), mig('0008_prive.sql').split('-- ateliers loués')[0], mig('0009_circulations.sql').split('-- les corridors')[0], mig('0010_stairs.sql'), mig('0011_feedback.sql'))
 out.push('\n-- ---------------------------------------------------------------- Données de départ')
 for (const f of demoData.floors) {
   const file = f.planUrl.split('/').pop()
