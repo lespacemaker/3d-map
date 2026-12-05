@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { supabase } from '../lib/supabase'
+import { IDP, supabase } from '../lib/supabase'
 import { Login, NewPassword, useRole, useSession, Waiting } from '../auth/auth'
 
 /** Réserve l'éditeur aux administrateurs (le premier compte créé devient admin). */
@@ -13,7 +13,7 @@ export default function AdminGate({ children, onExit, enabled }: { children: Chi
   if (!supabase || !enabled) return <>{render(null)}</>
   if (recovery && session) return <NewPassword onDone={doneRecovery} />
   if (session === undefined || (session && role === undefined)) return <Waiting />
-  if (!session) return <Login title="🎄 Accès organisateur" note="Le tout premier compte créé devient administrateur." onExit={onExit} />
+  if (!session) return <Login title="🎄 Accès organisateur" note={IDP.provider ? `Connecte-toi avec ton compte ${IDP.name}. Il faut avoir été invité·e par un organisateur.` : "Le tout premier compte créé devient administrateur."} onExit={onExit} />
   if (role !== 'admin') {
     return (
       <div className="gate">

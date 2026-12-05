@@ -217,6 +217,9 @@ button { font: inherit; cursor: pointer; }
 .gate-card input { font: inherit; font-size: 16px; padding: 9px 11px; border: 1px solid #d8c9a3; border-radius: 8px; background: #fff; }
 .gate-main { border: 0; border-radius: 10px; background: var(--red); color: #fff; font-weight: 700; padding: 11px; }
 .gate-main:disabled { opacity: .6; }
+.gate-idp { border: 0; border-radius: 10px; background: #1f5f3a; color: #fff; font-weight: 700; padding: 11px; }
+.gate-idp:disabled { opacity: .6; }
+.gate-or { text-align: center; font-size: 12px; opacity: .65; margin: 0; }
 .gate-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
 .gate-row button { border: 0; background: none; color: var(--ink); text-decoration: underline; padding: 4px 0; font-size: 13px; }
 .gate-msg { background: #fff3c4; padding: 8px 10px; border-radius: 8px; font-size: 13px; margin: 0; }
