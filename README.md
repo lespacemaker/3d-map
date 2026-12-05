@@ -32,6 +32,8 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 5. Ateliers partagés (bois, métal, forge, textile, cuir, sérigraphie, céramique, 3D et électronique) : exécuter
    `supabase/ateliers-partages.sql`. Fiches et photos reprises de la page Formations du site ; relançable.
 
+6. Ateliers privés du 2e (plan « Espaces réservés : 2nd ») : exécuter `supabase/ateliers-prives.sql` (36 ateliers, relançable).
+
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 

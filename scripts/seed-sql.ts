@@ -1,8 +1,10 @@
 // Génère supabase/setup.sql : schéma complet + données de départ (étages, plans, locaux, murs).
 // Usage : node --experimental-strip-types scripts/seed-sql.ts
 import { readFileSync, writeFileSync } from 'node:fs'
+import { centroid } from '../src/data/building.ts'
 import { demoData } from '../src/data/seed.ts'
 import { SHARED_WEBSITE, SHARED_WORKSHOPS } from '../src/data/sharedWorkshops.ts'
+import { PRIVATE_WORKSHOPS, privateZoneId } from '../src/data/privateWorkshops.ts'
 
 const q = (s: unknown) => (s === undefined || s === null ? 'null' : `'${String(s).replace(/'/g, "''")}'`)
 const j = (v: unknown) => (v === undefined ? 'null' : `${q(JSON.stringify(v))}::jsonb`)
@@ -54,6 +56,18 @@ for (const w of SHARED_WORKSHOPS) {
   })
 }
 out.push('\n-- ---------------------------------------------------------------- Ateliers partagés', ...shared.slice(2))
+// Ateliers privés (plan « Espaces réservés : 2nd ») : locaux + fiches, relançable
+const priv: string[] = ['-- Ateliers privés du 2e étage, relevés sur le plan « Espaces réservés : 2nd ».', '-- Relançable : remet les contours et noms d\'origine, sans toucher aux gérants, photos ni descriptions.']
+for (const w of PRIVATE_WORKSHOPS) {
+  const zid = privateZoneId(w)
+  const [x, y] = centroid(w.polygon)
+  priv.push(`insert into public.zones (id, floor_id, code, label, category, x, y, polygon) values (${q(zid)}, ${q(w.floorId)}, ${q(w.code)}, ${q('Atelier ' + w.code)}, 'atelier', ${x.toFixed(5)}, ${y.toFixed(5)}, ${j(w.polygon)})
+  on conflict (id) do update set code = excluded.code, label = excluded.label, x = excluded.x, y = excluded.y, polygon = excluded.polygon;`)
+  priv.push(`insert into public.workshops (id, zone_id, name, type) values (${q('atelier-' + zid)}, ${q(zid)}, ${q(w.name)}, ${q(w.type)})
+  on conflict (zone_id) do update set name = excluded.name, type = excluded.type;`)
+}
+out.push('\n-- ---------------------------------------------------------------- Ateliers privés', ...priv.slice(2).filter((l) => l.startsWith('insert into public.workshops')))
 writeFileSync(new URL('../supabase/setup.sql', import.meta.url), out.join('\n') + '\n')
+writeFileSync(new URL('../supabase/ateliers-prives.sql', import.meta.url), priv.join('\n') + '\n')
 writeFileSync(new URL('../supabase/ateliers-partages.sql', import.meta.url), shared.join('\n') + '\n')
 console.log(`setup.sql : ${demoData.zones.length} locaux, ${demoData.walls.length} murs`)
