@@ -28,18 +28,14 @@ export const FLOOR_GEOMETRY: Record<string, FloorGeometry> = {
   rdc: {
     elevation: 0,
     height: 3.6,
-    footprints: [
-      [[0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.345, 0.905]],
-      [[0.055, 0.44], [0.345, 0.293], [0.345, 0.905], [0.055, 0.905]],
-    ],
+    // un seul contour : partie ouest (aile en biais) et partie est réunies
+    footprints: [[[0.055, 0.44], [0.345, 0.293], [0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.055, 0.905]]],
   },
   etage2b: {
     elevation: 3.6,
     height: 3.6,
-    footprints: [
-      [[0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.345, 0.905]],
-      [[0.055, 0.44], [0.345, 0.293], [0.345, 0.905], [0.055, 0.905]],
-    ],
+    // un seul contour : partie ouest (aile en biais) et partie est réunies
+    footprints: [[[0.055, 0.44], [0.345, 0.293], [0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.055, 0.905]]],
   },
   etage2c: {
     elevation: 7.2,
@@ -146,6 +142,10 @@ export const contourId = (floorId: string, i: number) => `contour-${floorId}-${i
 
 /** Ajoute les murs extérieurs par défaut (relevés ci-dessus) qui ne sont pas encore dans les données. */
 export function withContours<T extends { walls: { id: string; floorId: string; points: Pt[]; contour?: boolean }[] }>(d: T): T {
+  // les contours qui ne font plus partie du relevé (ex. ancien 2e morceau du rez, fusionné) sont ignorés
+  const ids = new Set(Object.entries(FLOOR_GEOMETRY).flatMap(([f, g]) => g.footprints.map((_, i) => contourId(f, i))))
+  const walls = d.walls.filter((w) => !w.contour || ids.has(w.id))
+  if (walls.length !== d.walls.length) d = { ...d, walls }
   const have = new Set(d.walls.map((w) => w.id))
   const extra = Object.entries(FLOOR_GEOMETRY).flatMap(([floorId, g]) =>
     g.footprints.map((points, i) => ({ id: contourId(floorId, i), floorId, points, contour: true }))
