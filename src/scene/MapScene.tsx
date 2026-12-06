@@ -70,7 +70,7 @@ export default function MapScene({ floors, zones, labelled, walls, showWalls, vi
       </directionalLight>
 
       <Site />
-      <Shell visible={view === 'out'} onEnter={() => onView('rdc')} />
+      <Shell visible={view === 'out'} walls={walls} onEnter={() => onView('rdc')} />
 
       <Suspense fallback={null}>
         {floors.map((f) => (

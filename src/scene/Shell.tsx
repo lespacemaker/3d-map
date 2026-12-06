@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { toWorld, type Pt } from '../data/building'
+import { footprintsOf, toWorld, type Pt } from '../data/building'
+import type { Wall } from '../types'
 import { canvasTexture, shapeFrom } from './geometry'
 import Garland from './Garland'
 
@@ -10,15 +11,36 @@ import Garland from './Garland'
  * reprise du site hepworks), toits enneigés, couronnes et guirlandes de Noël.
  */
 
-// volumes : [contour, base, hauteur]
-const MAIN: Pt[] = [[0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.345, 0.905]]
-const WING: Pt[] = [[0.05, 0.355], [0.345, 0.293], [0.345, 0.905], [0.05, 0.905]]
-const WING_TOP: Pt[] = [[0.055, 0.43], [0.345, 0.3], [0.345, 0.905], [0.055, 0.905]]
-const VOLUMES: { pts: Pt[]; y0: number; h: number; style: 'main' | 'wing' | 'top' }[] = [
-  { pts: MAIN, y0: 0, h: 7.4, style: 'main' },
-  { pts: WING, y0: 0, h: 7.4, style: 'wing' },
-  { pts: WING_TOP, y0: 7.4, h: 3.6, style: 'top' },
-]
+// Volumes repris des contours d'étage (modifiables dans l'éditeur) : le rez monte sur deux niveaux
+// (rez + mezzanine), la Phase C est posée dessus.
+type Volume = { pts: Pt[]; y0: number; h: number; top: boolean }
+const WING_X = 0.345 // à l'ouest de cette ligne : l'aile en biais (tôle grise à bandeau rouge)
+const EPS = 0.002
+
+/** Coupe les pans qui traversent la limite de l'aile, pour que chaque partie garde son habillage. */
+function splitAtWing(pts: Pt[]): Pt[] {
+  return pts.flatMap((a, i) => {
+    const b = pts[(i + 1) % pts.length]
+    if ((a[0] - WING_X) * (b[0] - WING_X) >= 0 || Math.abs(a[0] - WING_X) < EPS || Math.abs(b[0] - WING_X) < EPS) return [a]
+    const t = (WING_X - a[0]) / (b[0] - a[0])
+    return [a, [WING_X, a[1] + t * (b[1] - a[1])] as Pt]
+  })
+}
+
+function volumesFrom(walls: Wall[]): Volume[] {
+  return [
+    ...footprintsOf('rdc', walls).map((pts) => ({ pts: splitAtWing(pts), y0: 0, h: 7.4, top: false })),
+    ...footprintsOf('etage2c', walls).map((pts) => ({ pts, y0: 7.4, h: 3.6, top: true })),
+  ]
+}
+
+/** Style d'un pan de façade : façade Hochelaga (bord est), aile ouest, autres côtés, ou étage du dessus. */
+function edgeStyle(v: Volume, a: Pt, b: Pt): 'front' | 'main' | 'wing' | 'top' {
+  if (v.top) return 'top'
+  const east = Math.max(...v.pts.map((p) => p[0]))
+  if (Math.abs(a[0] - east) < EPS && Math.abs(b[0] - east) < EPS) return 'front'
+  return (a[0] + b[0]) / 2 < WING_X - EPS ? 'wing' : 'main'
+}
 
 function rect(g: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number) {
   g.fillStyle = c
@@ -86,25 +108,28 @@ function drawSide(base: string, band: string | null, windows: number, lit: boole
   }
 }
 
-function faceTexture(style: string, edge: number, len: number, h: number) {
+function faceTexture(style: string, len: number, h: number) {
   const W = 1024
   const H = Math.max(64, Math.round((W * h) / len))
-  if (style === 'main' && edge === 3) return canvasTexture(W, H, drawMainFacade)
+  if (style === 'front') return canvasTexture(W, H, drawMainFacade)
   if (style === 'main') return canvasTexture(W, H, drawSide('#e9e8e3', '#3f55f5', Math.max(1, Math.round(len / 7)), true))
   if (style === 'wing') return canvasTexture(W, H, drawSide('#d8dbe2', '#c3283f', Math.max(1, Math.round(len / 9)), false))
   return canvasTexture(W, H, drawSide('#f1efe9', null, Math.max(1, Math.round(len / 6)), true))
 }
 
-export default function Shell({ visible, onEnter }: { visible: boolean; onEnter: () => void }) {
+export default function Shell({ visible, onEnter, walls }: { visible: boolean; onEnter: () => void; walls: Wall[] }) {
+  const contourWalls = useMemo(() => walls.filter((w) => w.contour), [walls])
+  const volumes = useMemo(() => volumesFrom(contourWalls), [contourWalls])
   const built = useMemo(() => {
     const walls: { geo: THREE.PlaneGeometry; mat: THREE.MeshStandardMaterial; pos: THREE.Vector3; rotY: number }[] = []
     const roofs: { geo: THREE.ExtrudeGeometry; y: number }[] = []
-    for (const v of VOLUMES) {
+    for (const v of volumes) {
       v.pts.forEach((p, i) => {
         const [ax, az] = toWorld(p)
         const [bx, bz] = toWorld(v.pts[(i + 1) % v.pts.length])
         const len = Math.hypot(bx - ax, bz - az)
-        const map = faceTexture(v.style, i, len, v.h)
+        if (len < 0.05) return
+        const map = faceTexture(edgeStyle(v, p, v.pts[(i + 1) % v.pts.length]), len, v.h)
         walls.push({
           geo: new THREE.PlaneGeometry(len, v.h),
           mat: new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, transparent: true, roughness: 0.9 }),
@@ -117,7 +142,7 @@ export default function Shell({ visible, onEnter }: { visible: boolean; onEnter:
     const roofMat = new THREE.MeshStandardMaterial({ color: '#f4f8fc', roughness: 1, transparent: true })
     const edgeMat = new THREE.MeshStandardMaterial({ color: '#c9ced6', transparent: true })
     return { walls, roofs, roofMat, edgeMat }
-  }, [])
+  }, [volumes])
   useEffect(
     () => () => {
       built.walls.forEach((w) => { w.geo.dispose(); w.mat.map?.dispose(); w.mat.dispose() })
@@ -145,7 +170,7 @@ export default function Shell({ visible, onEnter }: { visible: boolean; onEnter:
     e.stopPropagation()
     onEnter()
   }
-  const roofRings = useMemo(() => VOLUMES.map((v) => ({ ring: v.pts.map(toWorld), y: v.y0 + v.h + 0.35 })), [])
+  const roofRings = useMemo(() => volumes.map((v) => ({ ring: v.pts.map(toWorld), y: v.y0 + v.h + 0.35 })), [volumes])
 
   return (
     <group ref={group} onClick={click} onPointerOver={() => visible && (document.body.style.cursor = 'pointer')} onPointerOut={() => (document.body.style.cursor = '')}>
