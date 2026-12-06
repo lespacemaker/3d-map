@@ -374,3 +374,19 @@ button { font: inherit; cursor: pointer; }
 .exit-sign { border: 2px solid #fff; background: #12a150; color: #fff; font: 800 10px/1 Inter, sans-serif; letter-spacing: .04em; padding: 4px 6px; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; }
 /* au survol, le panneau déplié passe au-dessus des étiquettes voisines (conteneur posé par <Html>) */
 div:has(> .first-aid-sign:hover), div:has(> div > .first-aid-sign:hover) { z-index: 16777271 !important; }
+/* saisie des points au clavier */
+.ed-coords { position: absolute; right: 12px; top: 12px; font: 600 12px/1 ui-monospace, monospace; background: rgba(251,246,234,.95); padding: 6px 9px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.15); pointer-events: none; }
+.ed-points { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.ed-points-head, .ed-points-row { display: grid; grid-template-columns: 22px 1fr 1fr 28px; gap: 4px; align-items: center; }
+.ed-points-head { font-size: 11px; font-weight: 700; opacity: .6; }
+.ed-points-n { font-size: 11px; font-weight: 700; text-align: center; opacity: .7; }
+.ed-coord { width: 100%; min-width: 0; font: 13px ui-monospace, monospace; padding: 5px 6px; border: 1px solid #d8c9a3; border-radius: 6px; background: #fff; box-sizing: border-box; }
+.ed-coord:focus { outline: 2px solid #d4a017; outline-offset: -1px; }
+.ed-points-x { border: 1px solid #d8c9a3; background: #fff; border-radius: 6px; height: 28px; cursor: pointer; color: #c8102e; font-weight: 700; }
+.ed-points-x:disabled { opacity: .3; cursor: default; }
+.ed-points-ok { color: #1f7a4d; }
+.ed-points-add { margin-bottom: 6px; }
+.ed-pointsbox { border: 1px solid #e3d8bd; border-radius: 8px; padding: 6px 8px; background: #fffdf7; }
+.ed-points-title { font-size: 12px; font-weight: 700; cursor: pointer; }
+.ed-drawpts { border-bottom: 1px solid #e3d8bd; padding-bottom: 10px; margin-bottom: 10px; }
+.ed-drawpts .ed-row { display: flex; gap: 6px; flex-wrap: wrap; }

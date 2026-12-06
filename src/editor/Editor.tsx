@@ -9,6 +9,7 @@ import { distToSegment, polylineLength, snapPoint, toM, toNorm } from './snap'
 import { useSyncStatus } from '../lib/sync'
 import { supabase } from '../lib/supabase'
 import PlanPanel from './PlanPanel'
+import { AddPoint, COORD_HELP, PointsTable } from './Points'
 import Managers from './Managers'
 import { byPriority } from '../lib/priority'
 import MultiSelect from '../components/MultiSelect'
@@ -56,6 +57,7 @@ export default function Editor({ data, original, onExit }: Props) {
   const [showPlan, setShowPlan] = useState(true)
   const [view, setView] = useState({ s: 1, tx: 0, ty: 0 })
   const [confirmReset, setConfirmReset] = useState(false)
+  const [hoverPt, setHoverPt] = useState<Pt | null>(null)
   const sync = useSyncStatus()
   const drag = useRef<Drag>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -155,6 +157,7 @@ export default function Editor({ data, original, onExit }: Props) {
 
   useEffect(() => { setDraft([]); setSel(null) }, [floorId])
   useEffect(() => { setDraft([]) }, [tool])
+  useEffect(() => setHoverPt(null), [sel?.id, tool, floorId])
 
   // ---------------------------------------------------------------- souris
   const onWheel = (e: React.WheelEvent) => {
@@ -375,6 +378,7 @@ export default function Editor({ data, original, onExit }: Props) {
                   stroke="#c8102e" strokeWidth={3 * px} strokeDasharray={`${6 * px} ${4 * px}`} />
               )}
               {draft.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={4 * px} fill="#c8102e" />)}
+              {hoverPt && <circle cx={hoverPt[0]} cy={hoverPt[1]} r={9 * px} fill="rgba(31,122,77,.25)" stroke="#1f7a4d" strokeWidth={2 * px} />}
               {cursor && tool !== 'select' && (
                 <circle cx={cursor.p[0]} cy={cursor.p[1]} r={(cursor.hit ? 7 : 4) * px} fill="none" stroke={cursor.hit ? '#1f7a4d' : '#c8102e'} strokeWidth={2 * px} />
               )}
@@ -385,16 +389,33 @@ export default function Editor({ data, original, onExit }: Props) {
               )}
             </g>
           </svg>
+          {cursor && <div className="ed-coords">X {cursor.p[0].toFixed(2)} m · Y {cursor.p[1].toFixed(2)} m</div>}
           <div className="ed-help">{HELP[tool]} <span className="ed-kbd">Alt</span> : sans aimant.</div>
         </div>
 
         <aside className="ed-inspector">
-          {selectedZone && <ZoneForm zone={selectedZone} online={data.source === 'supabase'} onDelete={() => { removeZone(selectedZone.id); setSel(null) }} />}
+          {(tool === 'wall' || isArea(tool)) && (
+            <div className="ed-drawpts">
+              <h3>{tool === 'wall' ? 'Nouveau mur' : 'Nouveau contour'} au clavier</h3>
+              {draft.length > 0 && <PointsTable points={draft} onChange={setDraft} onHover={(i) => setHoverPt(i === null ? null : draft[i])} />}
+              <AddPoint last={draft[draft.length - 1]} onAdd={(p) => setDraft((d) => [...d, p])} />
+              <div className="ed-row">
+                <button type="button" className="ed-small" disabled={draft.length < (tool === 'wall' ? 2 : 3)} onClick={() => (tool === 'wall' ? finishWall() : finishZone())}>✓ Terminer</button>
+                {draft.length > 0 && <button type="button" className="ed-small" onClick={() => setDraft([])}>Annuler le tracé</button>}
+              </div>
+              <p className="ed-muted">{COORD_HELP} Tu peux mélanger clics sur le plan et saisie.</p>
+            </div>
+          )}
+          {selectedZone && <ZoneForm onHoverPt={setHoverPt} zone={selectedZone} online={data.source === 'supabase'} onDelete={() => { removeZone(selectedZone.id); setSel(null) }} />}
           {selectedWall && (
             <div>
               <h3>Mur</h3>
               <p>{selectedWall.points.length} points · {polylineLength(selectedWall.points.map(toM)).toFixed(2)} m</p>
-              <p className="ed-muted">Glisse un point pour le déplacer, glisse un petit rond pour en ajouter un, double-clique un point pour l'enlever.</p>
+              <p className="ed-muted">Glisse un point pour le déplacer, glisse un petit rond pour en ajouter un, double-clique un point pour l'enlever. Ou tape ses coordonnées :</p>
+              <PointsTable points={selectedWall.points.map(toM)} onHover={(i) => setHoverPt(i === null ? null : toM(selectedWall.points[i]))}
+                onChange={(pts) => updateWall(selectedWall.id, { points: pts.map(toNorm) })} />
+              <AddPoint last={toM(selectedWall.points[selectedWall.points.length - 1])} onAdd={(p) => updateWall(selectedWall.id, { points: [...selectedWall.points, toNorm(p)] })} />
+              <p className="ed-muted">{COORD_HELP}</p>
               <button className="ed-danger" onClick={() => { removeWall(selectedWall.id); setSel(null) }}>Supprimer le mur</button>
             </div>
           )}
@@ -447,7 +468,7 @@ function inside(p: Pt, poly: Pt[]) {
   return c
 }
 
-function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onDelete: () => void }) {
+function ZoneForm({ zone, online, onDelete, onHoverPt }: { zone: Zone; online: boolean; onDelete: () => void; onHoverPt: (p: Pt | null) => void }) {
   const w = zone.workshop
   const opts = useOptions()
   const setWorkshop = (patch: Partial<NonNullable<Zone['workshop']>>) => {
@@ -465,6 +486,25 @@ function ZoneForm({ zone, online, onDelete }: { zone: Zone; online: boolean; onD
           {(Object.keys(CATEGORY) as ZoneCategory[]).map((c) => <option key={c} value={c}>{CATEGORY[c].label}</option>)}
         </select>
       </label>
+      {zone.polygon && (['sortie', 'secours'].includes(zone.category) ? (
+        <div className="ed-pointsbox">
+          <span className="ed-points-title">Position</span>
+          <PointsTable points={[toM([zone.x, zone.y])]} closed onChange={([c]) => {
+            const [ox, oy] = toM([zone.x, zone.y])
+            const polygon = zone.polygon!.map((q) => { const [qx, qy] = toM(q); return toNorm([qx - ox + c[0], qy - oy + c[1]]) })
+            const [x, y] = toNorm(c)
+            updateZone(zone.id, { polygon, x, y })
+          }} />
+        </div>
+      ) : (
+        <details className="ed-pointsbox">
+          <summary className="ed-points-title">Points du contour ({zone.polygon.length})</summary>
+          <PointsTable points={zone.polygon.map(toM)} closed onHover={(i) => onHoverPt(i === null ? null : toM(zone.polygon![i]))}
+            onChange={(pts) => { const polygon = pts.map(toNorm); const [x, y] = centroid(polygon); updateZone(zone.id, { polygon, x, y }) }} />
+          <AddPoint last={toM(zone.polygon[zone.polygon.length - 1])} onAdd={(p) => { const polygon = [...zone.polygon!, toNorm(p)]; const [x, y] = centroid(polygon); updateZone(zone.id, { polygon, x, y }) }} />
+          <p className="ed-muted">{COORD_HELP}</p>
+        </details>
+      ))}
       {zone.category === 'escalier' && zone.polygon && (
         <div className="ed-stairs">
           <label>Escalier qui
