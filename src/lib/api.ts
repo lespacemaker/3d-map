@@ -16,7 +16,7 @@ export async function loadMapData(): Promise<MapData> {
     supabase
       .from('zones')
       .select('id, floor_id, code, label, category, x, y, polygon, stairs, workshop:workshops(id, name, type, description, website, instagram, specialties, memberships, photos:workshop_photos(id, path, caption, position))'),
-    supabase.from('walls').select('id, floor_id, points'),
+    supabase.from('walls').select('*'),
   ])
   if (floorsRes.error || zonesRes.error || wallsRes.error) {
     console.error('Supabase indisponible, données de démo utilisées', floorsRes.error ?? zonesRes.error ?? wallsRes.error)
@@ -66,7 +66,7 @@ export async function loadMapData(): Promise<MapData> {
       planId: f.plan_id ?? undefined,
     })),
     zones,
-    walls: (wallsRes.data ?? []).map((w: any): Wall => ({ id: w.id, floorId: w.floor_id, points: w.points })),
+    walls: (wallsRes.data ?? []).map((w: any): Wall => ({ id: w.id, floorId: w.floor_id, points: w.points, ...(w.contour ? { contour: true } : {}) })),
     source: 'supabase',
   }
 }

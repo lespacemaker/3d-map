@@ -411,6 +411,10 @@ alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
   check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
+-- Murs extérieurs du bâtiment modifiables dans l'éditeur : un mur « contour » est un contour fermé de dalle.
+-- Tant qu'un contour n'a pas été modifié, la carte utilise le relevé intégré au code. Relançable.
+alter table public.walls add column if not exists contour boolean not null default false;
+
 
 -- ---------------------------------------------------------------- Données de départ
 insert into public.floors (id, name, level) values ('rdc', 'Rez', 0);

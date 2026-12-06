@@ -140,3 +140,21 @@ export function centroid(pts: Pt[]): Pt {
   if (Math.abs(a) < 1e-9) return pts[0]
   return [cx / (3 * a), cy / (3 * a)]
 }
+
+/** Identifiant du mur extérieur n° i d'un étage (contours modifiables dans l'éditeur). */
+export const contourId = (floorId: string, i: number) => `contour-${floorId}-${i}`
+
+/** Ajoute les murs extérieurs par défaut (relevés ci-dessus) qui ne sont pas encore dans les données. */
+export function withContours<T extends { walls: { id: string; floorId: string; points: Pt[]; contour?: boolean }[] }>(d: T): T {
+  const have = new Set(d.walls.map((w) => w.id))
+  const extra = Object.entries(FLOOR_GEOMETRY).flatMap(([floorId, g]) =>
+    g.footprints.map((points, i) => ({ id: contourId(floorId, i), floorId, points, contour: true }))
+      .filter((w) => !have.has(w.id)))
+  return extra.length ? { ...d, walls: [...d.walls, ...extra] } : d
+}
+
+/** Contours de dalle d'un étage : murs extérieurs modifiés dans l'éditeur, sinon le relevé par défaut. */
+export function footprintsOf(floorId: string, walls: { floorId: string; points: Pt[]; contour?: boolean }[]): Pt[][] {
+  const mine = walls.filter((w) => w.contour && w.floorId === floorId && w.points.length >= 3).map((w) => w.points)
+  return mine.length ? mine : FLOOR_GEOMETRY[floorId]?.footprints ?? []
+}

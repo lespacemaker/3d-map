@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { loadMapData } from './lib/api'
+import { withContours } from './data/building'
 import { initStore, useMapData } from './lib/store'
 import type { MapData, Zone } from './types'
 import MapScene from './scene/MapScene'
@@ -42,7 +43,8 @@ export default function App() {
   const [showFirstAid, setShowFirstAid] = useState(true)
 
   useEffect(() => {
-    loadMapData().then((d) => {
+    loadMapData().then((raw) => {
+      const d = withContours(raw)
       setOriginal(d)
       initStore(d)
       startSync(d)

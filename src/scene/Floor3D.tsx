@@ -3,7 +3,7 @@ import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Floor, Wall, Zone } from '../types'
-import { FLOOR_GEOMETRY, toWorld, type FloorGeometry } from '../data/building'
+import { FLOOR_GEOMETRY, footprintsOf, toWorld, type FloorGeometry } from '../data/building'
 import { CATEGORY } from '../theme'
 import { createPlanMaterial } from './planMaterial'
 import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
@@ -36,7 +36,12 @@ const FULL_FRAME: FloorGeometry = { elevation: 0, height: 3.6, footprints: [[[0.
 
 /** Un étage : dalle avec le plan, locaux colorés et cloisonnés, étiquettes. */
 export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, state, stacked, selectedId, onSelect, onPickFloor }: Props) {
-  const geom = FLOOR_GEOMETRY[floor.id] ?? FULL_FRAME
+  const contours = useMemo(() => footprintsOf(floor.id, walls), [floor.id, walls])
+  const geom = useMemo<FloorGeometry>(() => {
+    const g = FLOOR_GEOMETRY[floor.id] ?? FULL_FRAME
+    return contours.length ? { ...g, footprints: contours } : g
+  }, [floor.id, contours])
+  const inner = useMemo(() => walls.filter((w) => !w.contour), [walls])
   const texture = useLoader(THREE.TextureLoader, floor.planUrl)
   const [hovered, setHovered] = useState<string | null>(null)
 
@@ -74,7 +79,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
     }
     return d
   }, [zones])
-  const innerWalls = useMemo(() => (walls.length ? wallsGeometry(walls.map((w) => w.points), 1.1, 0.12, false) : null), [walls])
+  const innerWalls = useMemo(() => (inner.length ? wallsGeometry(inner.map((w) => w.points), 1.1, 0.12, false) : null), [inner])
   const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
   const roomGeoms = useMemo(() => new Map(rooms.map((z) => [z.id, new THREE.ShapeGeometry(shapeFrom(z.polygon!))])), [rooms])
   const rings = useMemo(() => geom.footprints.map((fp) => fp.map(toWorld)), [geom])

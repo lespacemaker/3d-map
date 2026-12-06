@@ -63,6 +63,8 @@ export interface Wall {
   id: string
   floorId: string
   points: [number, number][]
+  /** Mur extérieur du bâtiment : contour fermé de la dalle (le dernier point rejoint le premier) */
+  contour?: boolean
 }
 
 export interface MapData {

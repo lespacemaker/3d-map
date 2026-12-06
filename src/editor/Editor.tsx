@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MapData, Zone, ZoneCategory } from '../types'
-import { centroid, FLOOR_GEOMETRY, FRAME_D, FRAME_W, type Pt } from '../data/building'
+import { centroid, contourId, FLOOR_GEOMETRY, FRAME_D, FRAME_W, type Pt } from '../data/building'
 import { CATEGORY } from '../theme'
 import {
   addWall, addZone, beginGesture, canRedo, canUndo, newId, redo, removeWall, removeZone, resetDraft, undo, updateWall, updateZone,
@@ -37,7 +37,7 @@ interface Props {
 }
 
 const HELP: Record<Tool, string> = {
-  select: 'Clique sur un mur ou un local pour le choisir (reclique pour celui du dessous), puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
+  select: 'Clique sur un mur (y compris le mur extérieur rouge du bâtiment) ou un local pour le choisir (reclique pour celui du dessous), puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
   firstaid: 'Clique là où se trouve la trousse ou le poste de premiers soins. Tu peux ensuite le déplacer ou le supprimer comme un local.',
   exit: 'Clique sur la porte pour placer une sortie de secours. Tu peux ensuite la déplacer ou la supprimer comme un local.',
@@ -68,7 +68,6 @@ export default function Editor({ data, original, onExit }: Props) {
   useEffect(() => setRect(floor?.planRect ?? [0, 0, 1, 1]), [floor?.planRect, floorId])
   const walls = useMemo(() => data.walls.filter((w) => w.floorId === floorId), [data.walls, floorId])
   const zones = useMemo(() => data.zones.filter((z) => z.floorId === floorId), [data.zones, floorId])
-  const footprints = (FLOOR_GEOMETRY[floorId]?.footprints ?? []).map((fp) => fp.map(toM))
   const selectedZone = sel?.kind === 'zone' ? zones.find((z) => z.id === sel.id) : undefined
   const selectedWall = sel?.kind === 'wall' ? walls.find((w) => w.id === sel.id) : undefined
 
@@ -96,9 +95,8 @@ export default function Editor({ data, original, onExit }: Props) {
   const snapTargets = useMemo(() => {
     const t: Pt[] = []
     walls.forEach((w) => w.points.forEach((p) => t.push(toM(p))))
-    footprints.forEach((fp) => fp.forEach((p) => t.push(p)))
     return t
-  }, [walls, footprints])
+  }, [walls])
 
   const snap = (p: Pt, alt: boolean) =>
     alt ? { p, hit: false } : snapPoint(p, { grid, ortho, targets: snapTargets, radius: 10 * px, prev: draft[draft.length - 1] })
@@ -140,6 +138,7 @@ export default function Editor({ data, original, onExit }: Props) {
       else if (e.key === 'Backspace' && draft.length) { e.preventDefault(); setDraft((d) => d.slice(0, -1)) }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
         e.preventDefault()
+        if (sel.kind === 'wall' && walls.find((w) => w.id === sel.id)?.contour) return
         sel.kind === 'wall' ? removeWall(sel.id) : removeZone(sel.id)
         setSel(null)
       }
@@ -193,7 +192,9 @@ export default function Editor({ data, original, onExit }: Props) {
       return
     }
     // sélection : un mur proche (prioritaire), sinon un local, sinon on déplace la vue
-    const hitWall = walls.find((w) => w.points.some((q, i) => i > 0 && distToSegment(p, toM(w.points[i - 1]), toM(q)) < 6 * px))
+    // murs intérieurs d'abord, puis les murs extérieurs (contour fermé : le dernier point rejoint le premier)
+    const near = (w: typeof walls[number]) => w.points.some((q, i) => (i > 0 || w.contour) && distToSegment(p, toM(w.points[(i || w.points.length) - 1]), toM(q)) < 6 * px)
+    const hitWall = walls.find((w) => !w.contour && near(w)) ?? walls.find((w) => w.contour && near(w))
     if (hitWall) { setSel({ kind: 'wall', id: hitWall.id }); return }
     // locaux sous le clic, du plus prioritaire (sortie, escalier, corridor, plus petit local) au moins prioritaire ;
     // recliquer au même endroit passe au suivant
@@ -249,6 +250,7 @@ export default function Editor({ data, original, onExit }: Props) {
     if (target === 'wall') {
       const w = walls.find((x) => x.id === id)
       if (!w) return
+      if (w.contour && w.points.length <= 3) return
       if (w.points.length <= 2) { removeWall(id); setSel(null) } else updateWall(id, { points: w.points.filter((_, i) => i !== index) })
     } else {
       const z = zones.find((x) => x.id === id)
@@ -348,8 +350,9 @@ export default function Editor({ data, original, onExit }: Props) {
             <g ref={layer} transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
               <rect x={0} y={0} width={FRAME_W} height={FRAME_D} fill="#fffdf7" />
               {showPlan && floor && <image href={floor.planUrl} x={rect[0] * FRAME_W} y={rect[1] * FRAME_D} width={(rect[2] - rect[0]) * FRAME_W} height={(rect[3] - rect[1]) * FRAME_D} opacity={0.55} preserveAspectRatio="none" />}
-              {footprints.map((fp, i) => (
-                <polygon key={i} points={fp.map((p) => p.join(',')).join(' ')} fill="none" stroke="#8a2232" strokeWidth={0.3} />
+              {walls.filter((w) => w.contour).map((w) => (
+                <polygon key={w.id} points={w.points.map((p) => toM(p).join(',')).join(' ')} fill="none"
+                  stroke={w.id === sel?.id ? '#d4a017' : '#8a2232'} strokeWidth={Math.max(0.3, (w.id === sel?.id ? 4 : 3) * px)} strokeLinejoin="round" />
               ))}
               {zones.filter((z) => z.polygon).sort((a, b) => byPriority(b, a)).map((z) => {
                 const pts = z.polygon!.map(toM)
@@ -367,11 +370,11 @@ export default function Editor({ data, original, onExit }: Props) {
                   </text>
                 )
               })}
-              {walls.map((w) => (
+              {walls.filter((w) => !w.contour).map((w) => (
                 <polyline key={w.id} points={w.points.map((p) => toM(p).join(',')).join(' ')} fill="none"
                   stroke={w.id === sel?.id ? '#d4a017' : '#1d2b44'} strokeWidth={Math.max(0.15, 3.5 * px)} strokeLinecap="round" strokeLinejoin="round" />
               ))}
-              {selectedWall && handles('wall', selectedWall.id, selectedWall.points, false)}
+              {selectedWall && handles('wall', selectedWall.id, selectedWall.points, !!selectedWall.contour)}
               {selectedZone?.polygon && handles('zone', selectedZone.id, selectedZone.polygon, true)}
               {draftPath.length > 0 && (
                 <polyline points={draftPath.map((p) => p.join(',')).join(' ')} fill={isArea(tool) ? 'rgba(200,16,46,.12)' : 'none'}
@@ -409,20 +412,24 @@ export default function Editor({ data, original, onExit }: Props) {
           {selectedZone && <ZoneForm onHoverPt={setHoverPt} zone={selectedZone} online={data.source === 'supabase'} onDelete={() => { removeZone(selectedZone.id); setSel(null) }} />}
           {selectedWall && (
             <div>
-              <h3>Mur</h3>
-              <p>{selectedWall.points.length} points · {polylineLength(selectedWall.points.map(toM)).toFixed(2)} m</p>
+              <h3>{selectedWall.contour ? 'Mur extérieur du bâtiment' : 'Mur'}</h3>
+              <p>{selectedWall.points.length} points · {polylineLength([...selectedWall.points, ...(selectedWall.contour ? [selectedWall.points[0]] : [])].map(toM)).toFixed(2)} m{selectedWall.contour ? ' de périmètre' : ''}</p>
+              {selectedWall.contour && <p className="ed-muted">Contour de la dalle : il dessine le plancher et les murs rouges de l'étage sur la carte 3D. Le dernier point rejoint le premier.</p>}
               <p className="ed-muted">Glisse un point pour le déplacer, glisse un petit rond pour en ajouter un, double-clique un point pour l'enlever. Ou tape ses coordonnées :</p>
-              <PointsTable points={selectedWall.points.map(toM)} onHover={(i) => setHoverPt(i === null ? null : toM(selectedWall.points[i]))}
+              <PointsTable points={selectedWall.points.map(toM)} closed={selectedWall.contour} onHover={(i) => setHoverPt(i === null ? null : toM(selectedWall.points[i]))}
                 onChange={(pts) => updateWall(selectedWall.id, { points: pts.map(toNorm) })} />
               <AddPoint last={toM(selectedWall.points[selectedWall.points.length - 1])} onAdd={(p) => updateWall(selectedWall.id, { points: [...selectedWall.points, toNorm(p)] })} />
               <p className="ed-muted">{COORD_HELP}</p>
-              <button className="ed-danger" onClick={() => { removeWall(selectedWall.id); setSel(null) }}>Supprimer le mur</button>
+              {selectedWall.contour ? (() => {
+                const orig = FLOOR_GEOMETRY[floorId]?.footprints.find((_, i) => contourId(floorId, i) === selectedWall.id)
+                return orig && <button className="ed-small" onClick={() => updateWall(selectedWall.id, { points: orig })}>↺ Revenir au contour d'origine</button>
+              })() : <button className="ed-danger" onClick={() => { removeWall(selectedWall.id); setSel(null) }}>Supprimer le mur</button>}
             </div>
           )}
           {!sel && (
             <div>
               <h3>{floor?.name}</h3>
-              <p>{walls.length} murs · {zones.length} locaux</p>
+              <p>{walls.filter((w) => !w.contour).length} murs · {zones.length} locaux</p>
               <p className="ed-muted">{HELP[tool]}</p>
               <p className="ed-muted">Raccourcis : V choisir, M mur, L local, C corridor, E escalier, X sortie, P premiers soins, Suppr effacer, Ctrl+Z annuler. Locaux superposés : le clic choisit d'abord sortie ou premiers soins, escalier, corridor, puis le plus petit ; reclique pour passer au suivant.</p>
               {floor && <PlanPanel floor={floor} rect={rect} onRect={setRect} />}

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { MapData, Wall, Zone } from '../types'
+import { withContours } from '../data/building'
 
 /**
  * Données de la carte partagées entre la vue publique et l'éditeur, avec annuler / rétablir.
@@ -22,7 +23,7 @@ export function initStore(d: MapData) {
       const raw = localStorage.getItem(DRAFT_KEY)
       if (raw) {
         const draft = JSON.parse(raw) as Editable
-        if (Array.isArray(draft.zones) && Array.isArray(draft.walls)) data = { ...d, ...draft }
+        if (Array.isArray(draft.zones) && Array.isArray(draft.walls)) data = withContours({ ...d, ...draft })
       }
     } catch {
       /* brouillon illisible : on repart des données de démo */

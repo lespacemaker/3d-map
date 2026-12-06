@@ -32,6 +32,8 @@ const workshopRow = (z: Zone) => {
   return { id: w.id, zone_id: z.id, name: w.name, type: w.type || 'Atelier', description: w.description ?? null, website: w.website ?? null, instagram: w.instagram ?? null, specialties: w.specialties ?? [], memberships: w.memberships ?? [] }
 }
 const wallRow = (w: Wall) => ({ id: w.id, floor_id: w.floorId, points: w.points })
+// colonne « contour » envoyée seulement pour les murs extérieurs : les autres murs s'enregistrent même sans la migration 0016
+const contourRow = (w: Wall) => ({ ...wallRow(w), contour: true })
 
 let started = false
 let synced: Pick<MapData, 'zones' | 'walls'> | null = null
@@ -82,7 +84,9 @@ async function flush() {
     if (wDel.length) check(await supabase.from('walls').delete().in('id', wDel))
     if (zUp.length) check(await supabase.from('zones').upsert(zUp.map(zoneRow)))
     if (wsUp.length) check(await supabase.from('workshops').upsert(wsUp.map(workshopRow)))
-    if (wUp.length) check(await supabase.from('walls').upsert(wUp.map(wallRow)))
+    const inner = wUp.filter((w) => !w.contour), outer = wUp.filter((w) => w.contour)
+    if (inner.length) check(await supabase.from('walls').upsert(inner.map(wallRow)))
+    if (outer.length) check(await supabase.from('walls').upsert(outer.map(contourRow)))
     synced = { zones: d.zones, walls: d.walls }
     setStatus('saved')
   } catch (e) {
