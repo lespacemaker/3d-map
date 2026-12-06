@@ -22,6 +22,8 @@ export interface FloorGeometry {
   height: number
   /** Contours de plancher (plusieurs si l'étage est en morceaux, ex. mezzanine) */
   footprints: Pt[][]
+  /** Version du relevé : à augmenter quand le contour par défaut change, pour remplacer un contour enregistré avant */
+  contourVersion?: number
 }
 
 export const FLOOR_GEOMETRY: Record<string, FloorGeometry> = {
@@ -29,12 +31,14 @@ export const FLOOR_GEOMETRY: Record<string, FloorGeometry> = {
     elevation: 0,
     height: 3.6,
     // un seul contour : partie ouest (aile en biais) et partie est réunies
+    contourVersion: 2,
     footprints: [[[0.055, 0.44], [0.345, 0.293], [0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.055, 0.905]]],
   },
   etage2b: {
     elevation: 3.6,
     height: 3.6,
     // un seul contour : partie ouest (aile en biais) et partie est réunies
+    contourVersion: 2,
     footprints: [[[0.055, 0.44], [0.345, 0.293], [0.345, 0.39], [0.595, 0.39], [0.595, 0.315], [0.93, 0.315], [0.93, 0.905], [0.055, 0.905]]],
   },
   etage2c: {
@@ -138,7 +142,10 @@ export function centroid(pts: Pt[]): Pt {
 }
 
 /** Identifiant du mur extérieur n° i d'un étage (contours modifiables dans l'éditeur). */
-export const contourId = (floorId: string, i: number) => `contour-${floorId}-${i}`
+export const contourId = (floorId: string, i: number) => {
+  const v = FLOOR_GEOMETRY[floorId]?.contourVersion
+  return `contour-${floorId}${v ? `-v${v}` : ''}-${i}`
+}
 
 /** Ajoute les murs extérieurs par défaut (relevés ci-dessus) qui ne sont pas encore dans les données. */
 export function withContours<T extends { walls: { id: string; floorId: string; points: Pt[]; contour?: boolean }[] }>(d: T): T {
