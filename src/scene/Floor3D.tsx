@@ -222,7 +222,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
             </mesh>
             {state !== 'hidden' && !stacked && opacity > 0.5 && (
               <Html position={[0, 2.25, 0]} center zIndexRange={[55, 0]}>
-                <button className="first-aid-sign" onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label}><b>✚</b> PREMIERS SOINS</button>
+                <button className="first-aid-sign" onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label} aria-label={z.label}><b>✚</b><span>PREMIERS SOINS</span></button>
               </Html>
             )}
           </group>
