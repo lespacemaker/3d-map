@@ -39,6 +39,7 @@ Le projet est déjà configuré dans `.env.production` (URL et clé *publishable
 **Ateliers privés** : dans l'éditeur, outil Local, dessiner l'atelier à l'intérieur d'une zone « Ateliers ».
 Sur la carte, il passe au-dessus de la zone, et la fiche de la zone liste les ateliers qu'elle contient.
 
+14. Premiers soins : exécuter `supabase/migrations/0015_premiers_soins.sql`.
 13. Connexion Authentik : voir la section « Connexion Authentik » plus bas, puis exécuter `supabase/migrations/0014_authentik.sql`.
 12. Sorties de secours : exécuter `supabase/migrations/0013_sorties.sql`.
 11. Listes de choix modifiables : exécuter `supabase/migrations/0012_options.sql` ; onglet « Listes de choix » du récapitulatif.

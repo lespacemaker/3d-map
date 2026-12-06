@@ -1,7 +1,7 @@
 import type { Zone, ZoneCategory } from '../types'
 
 /** Priorité au clic quand des locaux se chevauchent : plus grand = au-dessus. */
-const RANK: Record<ZoneCategory, number> = { sortie: 5, escalier: 4, corridor: 3, service: 2, atelier: 1, commun: 1, bureau: 1, prive: 0 }
+const RANK: Record<ZoneCategory, number> = { sortie: 5, secours: 5, escalier: 4, corridor: 3, service: 2, atelier: 1, commun: 1, bureau: 1, prive: 0 }
 
 const area = (p: [number, number][]) => Math.abs(p.reduce((a, [x0, y0], i) => { const [x1, y1] = p[(i + 1) % p.length]; return a + x0 * y1 - x1 * y0 }, 0) / 2)
 

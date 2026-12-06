@@ -2,6 +2,8 @@ import { CATEGORY } from '../theme'
 
 interface Props {
   showExits: boolean
+  showFirstAid: boolean
+  onToggleFirstAid: () => void
   onToggleExits: () => void
   showPrivate: boolean
   onTogglePrivate: () => void
@@ -11,11 +13,11 @@ interface Props {
   onToggleWalls: () => void
 }
 
-export default function Legend({ showExits, onToggleExits, showPrivate, onTogglePrivate, showServices, onToggleServices, walls, onToggleWalls }: Props) {
+export default function Legend({ showExits, showFirstAid, onToggleFirstAid, onToggleExits, showPrivate, onTogglePrivate, showServices, onToggleServices, walls, onToggleWalls }: Props) {
   return (
     <aside className="legend">
       {(Object.keys(CATEGORY) as (keyof typeof CATEGORY)[])
-        .filter((k) => !['service', 'prive', 'corridor', 'escalier', 'sortie'].includes(k))
+        .filter((k) => !['service', 'prive', 'corridor', 'escalier', 'sortie', 'secours'].includes(k))
         .map((k) => (
           <div key={k} className="legend-row">
             <span className="dot" style={{ background: CATEGORY[k].color }} /> {CATEGORY[k].label}
@@ -28,6 +30,10 @@ export default function Legend({ showExits, onToggleExits, showPrivate, onToggle
       <label className="legend-row toggle-private">
         <input type="checkbox" checked={showExits} onChange={onToggleExits} />
         <span className="dot" style={{ background: CATEGORY.sortie.color }} /> Sorties de secours
+      </label>
+      <label className="legend-row toggle-private">
+        <input type="checkbox" checked={showFirstAid} onChange={onToggleFirstAid} />
+        <span className="first-aid-dot">✚</span> Premiers soins
       </label>
       <label className="legend-row toggle">
         <input type="checkbox" checked={showServices} onChange={onToggleServices} /> Services, corridors, escaliers

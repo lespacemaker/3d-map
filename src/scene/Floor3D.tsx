@@ -204,8 +204,32 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           </group>
         )
       })}
+      {zones.filter((z) => z.category === 'secours').map((z) => {
+        const [x, zz] = toWorld([z.x, z.y])
+        return (
+          <group key={`aid-${z.id}`} position={[x, 0, zz]}>
+            <mesh position-y={1.7} castShadow>
+              <boxGeometry args={[0.6, 0.6, 0.08]} />
+              <meshStandardMaterial color="#ffffff" transparent opacity={opacity} />
+            </mesh>
+            <mesh position={[0, 1.7, 0.05]}>
+              <boxGeometry args={[0.44, 0.14, 0.02]} />
+              <meshStandardMaterial color="#00945e" emissive="#00945e" emissiveIntensity={0.5} transparent opacity={opacity} />
+            </mesh>
+            <mesh position={[0, 1.7, 0.05]}>
+              <boxGeometry args={[0.14, 0.44, 0.02]} />
+              <meshStandardMaterial color="#00945e" emissive="#00945e" emissiveIntensity={0.5} transparent opacity={opacity} />
+            </mesh>
+            {state !== 'hidden' && !stacked && opacity > 0.5 && (
+              <Html position={[0, 2.25, 0]} center zIndexRange={[55, 0]}>
+                <button className="first-aid-sign" onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label}><b>✚</b> PREMIERS SOINS</button>
+              </Html>
+            )}
+          </group>
+        )
+      })}
       {interactive &&
-        zones.filter((z) => z.category !== 'sortie').map((z) => {
+        zones.filter((z) => z.category !== 'sortie' && z.category !== 'secours').map((z) => {
           const [x, zz] = toWorld([z.x, z.y])
           const big = z.polygon ? polygonArea(z.polygon) > 55 : false
           const active = z.id === hovered || z.id === selectedId

@@ -8,6 +8,7 @@ export const CATEGORY: Record<ZoneCategory, { label: string; color: string }> = 
   corridor: { label: 'Corridors', color: '#8fa3b8' },
   escalier: { label: 'Escaliers', color: '#4a5a6b' },
   sortie: { label: 'Sorties de secours', color: '#12a150' },
+  secours: { label: 'Premiers soins', color: '#00945e' },
   service: { label: 'Services', color: '#7d8597' },
 }
 

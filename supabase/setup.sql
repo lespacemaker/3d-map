@@ -333,13 +333,13 @@ grant execute on function public.invite_admin(text) to authenticated;
 -- Catégorie « Ateliers privés » : les ateliers loués et les zones qui les regroupent. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
 
 -- Corridors et escaliers : deux nouvelles catégories de locaux, dessinables dans l'éditeur. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
 
 -- Réglages d'un escalier (monte ou descend, sens, orientation des marches). Relançable.
@@ -366,7 +366,7 @@ grant select, update, delete on public.feedback to authenticated;
 -- Sorties de secours : nouvelle catégorie de local (petit carré placé sur la porte). Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
 -- Connexion Authentik (OIDC). Relançable.
 -- 1) Seules les personnes invitées (admin ou gérant d'atelier) peuvent créer un compte, par Authentik comme par mot de passe.
@@ -405,6 +405,11 @@ language sql stable security definer set search_path = public, auth as $$
 $$;
 
 grant execute on function public.account_logins() to authenticated;
+
+-- Premiers soins : nouvelle catégorie de repère (petit carré, croix verte sur la carte). Relançable.
+alter table public.zones drop constraint if exists zones_category_check;
+alter table public.zones add constraint zones_category_check
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
 
 -- ---------------------------------------------------------------- Données de départ

@@ -4,7 +4,7 @@ alter table public.workshops add column if not exists memberships text[] not nul
 -- Catégorie « Ateliers privés » : les ateliers loués et les zones qui les regroupent. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
 
 
 -- Ateliers privés du 2e étage et de la phase C : contours relevés sur le plan « Espaces réservés : 2nd », noms selon la liste des locations.

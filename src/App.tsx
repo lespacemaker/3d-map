@@ -39,6 +39,7 @@ export default function App() {
   const [showWalls, setShowWalls] = useState(true)
   const [showPrivate, setShowPrivate] = useState(true)
   const [showExits, setShowExits] = useState(true)
+  const [showFirstAid, setShowFirstAid] = useState(true)
 
   useEffect(() => {
     loadMapData().then((d) => {
@@ -92,7 +93,7 @@ export default function App() {
     <div className="app">
       <MapScene
         floors={data.floors}
-        zones={data.zones.filter((z) => (showPrivate || z.category !== 'prive') && (showExits || z.category !== 'sortie'))}
+        zones={data.zones.filter((z) => (showPrivate || z.category !== 'prive') && (showExits || z.category !== 'sortie') && (showFirstAid || z.category !== 'secours'))}
         walls={data.walls}
         labelled={labelled}
         showWalls={showWalls}
@@ -110,7 +111,7 @@ export default function App() {
         </div>
       )}
       {view !== 'out' && (
-        <Legend showExits={showExits} onToggleExits={() => setShowExits((v) => !v)} showPrivate={showPrivate} onTogglePrivate={() => { setShowPrivate((p) => !p); if (current?.category === 'prive') setSelected(null) }} showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
+        <Legend showFirstAid={showFirstAid} onToggleFirstAid={() => setShowFirstAid((v) => !v)} showExits={showExits} onToggleExits={() => setShowExits((v) => !v)} showPrivate={showPrivate} onTogglePrivate={() => { setShowPrivate((p) => !p); if (current?.category === 'prive') setSelected(null) }} showServices={showServices} onToggleServices={() => setShowServices((s) => !s)} walls={showWalls} onToggleWalls={() => setShowWalls((w) => !w)} />
       )}
       {data.source === 'supabase' && (
         <Feedback
