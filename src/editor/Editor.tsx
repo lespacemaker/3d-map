@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MapData, Zone, ZoneCategory } from '../types'
 import { centroid, contourId, FLOOR_GEOMETRY, FRAME_D, FRAME_W, type Pt } from '../data/building'
-import { CATEGORY } from '../theme'
+import { CATEGORY, POINT_CATEGORIES } from '../theme'
 import {
   addWall, addZone, beginGesture, canRedo, canUndo, newId, redo, removeWall, removeZone, resetDraft, undo, updateWall, updateZone,
 } from '../lib/store'
@@ -17,11 +17,19 @@ import { typeFrom } from '../data/options'
 import { useOptions } from '../lib/options'
 import type { Rect } from '../lib/plans'
 
-type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs' | 'exit' | 'firstaid'
+type Tool = 'select' | 'wall' | 'zone' | 'corridor' | 'stairs' | 'exit' | 'firstaid' | 'toilets' | 'janitor' | 'void'
 const AREA: Partial<Record<Tool, { label: string; category: ZoneCategory }>> = {
   zone: { label: 'Nouveau local', category: 'atelier' },
   corridor: { label: 'Corridor', category: 'corridor' },
   stairs: { label: 'Escalier', category: 'escalier' },
+  void: { label: 'Vide', category: 'vide' },
+}
+/** Outils qui posent un repère d'un clic (carré de 90 cm) */
+const POINT: Partial<Record<Tool, { label: string; category: ZoneCategory; prefix: string }>> = {
+  exit: { label: 'Sortie de secours', category: 'sortie', prefix: 'sortie' },
+  firstaid: { label: 'Premiers soins', category: 'secours', prefix: 'secours' },
+  toilets: { label: 'Toilettes', category: 'toilettes', prefix: 'toilettes' },
+  janitor: { label: 'Conciergerie', category: 'conciergerie', prefix: 'conciergerie' },
 }
 const isArea = (t: Tool) => t in AREA
 type Selection = { kind: 'wall' | 'zone'; id: string } | null
@@ -40,6 +48,9 @@ const HELP: Record<Tool, string> = {
   select: 'Clique sur un mur (y compris le mur extérieur rouge du bâtiment) ou un local pour le choisir (reclique pour celui du dessous), puis glisse ses points. Glisse le fond pour te déplacer, molette pour zoomer.',
   wall: 'Clique pour poser les points du mur. Double-clic ou Entrée pour terminer, Échap pour annuler, Retour arrière pour enlever le dernier point.',
   firstaid: 'Clique là où se trouve la trousse ou le poste de premiers soins. Tu peux ensuite le déplacer ou le supprimer comme un local.',
+  toilets: 'Clique là où se trouvent les toilettes pour y poser le logo.',
+  janitor: 'Clique sur le local de conciergerie (brosses, produits de ménage) pour y poser le logo.',
+  void: "Clique autour de l'ouverture (trémie, vide de la mezzanine). Sur la carte 3D, le plancher y est percé : on voit l'étage du dessous.",
   exit: 'Clique sur la porte pour placer une sortie de secours. Tu peux ensuite la déplacer ou la supprimer comme un local.',
   corridor: 'Clique autour du corridor. Reclique sur le premier point (ou Entrée) pour fermer le contour.',
   stairs: "Clique les 4 coins de l'escalier. Les marches suivent sa longueur ; ensuite, choisis « monte » ou « descend » et inverse le sens si besoin.",
@@ -149,6 +160,9 @@ export default function Editor({ data, original, onExit }: Props) {
       else if (e.key === 'e' && !mod) setTool('stairs')
       else if (e.key === 'x' && !mod) setTool('exit')
       else if (e.key === 'p' && !mod) setTool('firstaid')
+      else if (e.key === 't' && !mod) setTool('toilets')
+      else if (e.key === 'k' && !mod) setTool('janitor')
+      else if (e.key === 'o' && !mod) setTool('void')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -174,14 +188,14 @@ export default function Editor({ data, original, onExit }: Props) {
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return
     const p = toLocal(e)
-    if (tool === 'exit' || tool === 'firstaid') {
-      const exit = tool === 'exit'
+    const point = POINT[tool]
+    if (point) {
       const [cx, cy] = snap(p, e.altKey).p
       const h = 0.45 // carré de 90 cm autour du point (porte ou trousse)
       const polygon = ([[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]] as Pt[]).map(toNorm)
-      const id = newId(exit ? 'sortie' : 'secours')
+      const id = newId(point.prefix)
       const [x, y] = toNorm([cx, cy])
-      addZone({ id, floorId, label: exit ? 'Sortie de secours' : 'Premiers soins', category: exit ? 'sortie' : 'secours', x, y, polygon })
+      addZone({ id, floorId, label: point.label, category: point.category, x, y, polygon })
       setSel({ kind: 'zone', id })
       return
     }
@@ -321,7 +335,7 @@ export default function Editor({ data, original, onExit }: Props) {
 
       <div className="ed-body">
         <aside className="ed-tools" aria-label="Outils">
-          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E'], ['exit', '🚪', 'Sortie de secours', 'X'], ['firstaid', '✚', 'Premiers soins', 'P']] as const).map(([t, icon, name, key]) => (
+          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E'], ['exit', '🚪', 'Sortie de secours', 'X'], ['firstaid', '✚', 'Premiers soins', 'P'], ['toilets', '🚻', 'Toilettes', 'T'], ['janitor', '🧹', 'Conciergerie', 'K'], ['void', '◌', 'Vide', 'O']] as const).map(([t, icon, name, key]) => (
             <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)} title={`${name} (${key})`}>
               <span className="ed-icon">{icon}</span>{name}
             </button>
@@ -431,7 +445,7 @@ export default function Editor({ data, original, onExit }: Props) {
               <h3>{floor?.name}</h3>
               <p>{walls.filter((w) => !w.contour).length} murs · {zones.length} locaux</p>
               <p className="ed-muted">{HELP[tool]}</p>
-              <p className="ed-muted">Raccourcis : V choisir, M mur, L local, C corridor, E escalier, X sortie, P premiers soins, Suppr effacer, Ctrl+Z annuler. Locaux superposés : le clic choisit d'abord sortie ou premiers soins, escalier, corridor, puis le plus petit ; reclique pour passer au suivant.</p>
+              <p className="ed-muted">Raccourcis : V choisir, M mur, L local, C corridor, E escalier, X sortie, P premiers soins, T toilettes, K conciergerie, O vide, Suppr effacer, Ctrl+Z annuler. Locaux superposés : le clic choisit d'abord les repères (sortie, premiers soins, toilettes, conciergerie), escalier, corridor, puis le plus petit ; reclique pour passer au suivant.</p>
               {floor && <PlanPanel floor={floor} rect={rect} onRect={setRect} />}
             </div>
           )}
@@ -493,7 +507,7 @@ function ZoneForm({ zone, online, onDelete, onHoverPt }: { zone: Zone; online: b
           {(Object.keys(CATEGORY) as ZoneCategory[]).map((c) => <option key={c} value={c}>{CATEGORY[c].label}</option>)}
         </select>
       </label>
-      {zone.polygon && (['sortie', 'secours'].includes(zone.category) ? (
+      {zone.polygon && (POINT_CATEGORIES.includes(zone.category) ? (
         <div className="ed-pointsbox">
           <span className="ed-points-title">Position</span>
           <PointsTable points={[toM([zone.x, zone.y])]} closed onChange={([c]) => {
@@ -527,7 +541,7 @@ function ZoneForm({ zone, online, onDelete, onHoverPt }: { zone: Zone; online: b
           <p className="ed-muted">Par défaut, les marches suivent la longueur de l'escalier.</p>
         </div>
       )}
-      {!['corridor', 'escalier', 'sortie', 'secours', 'service'].includes(zone.category) && <>
+      {![...POINT_CATEGORIES, 'corridor', 'escalier', 'vide', 'service'].includes(zone.category) && <>
       <h3>Atelier qui l'occupe</h3>
       <label>Nom de l'atelier<input value={w?.name ?? ''} placeholder="ex. Atelier Bois Flotté" onChange={(e) => setWorkshop({ name: e.target.value })} /></label>
       <MultiSelect label="Spécialités" options={opts.specialties} value={w?.specialties ?? []} placeholder="Ajouter une spécialité…"

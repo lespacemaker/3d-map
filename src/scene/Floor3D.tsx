@@ -4,7 +4,8 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Floor, Wall, Zone } from '../types'
 import { FLOOR_GEOMETRY, footprintsOf, toWorld, type FloorGeometry } from '../data/building'
-import { CATEGORY } from '../theme'
+import { CATEGORY, ICON_MARKERS, POINT_CATEGORIES } from '../theme'
+import { inside } from '../lib/nesting'
 import { createPlanMaterial } from './planMaterial'
 import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
 import Garland from './Garland'
@@ -58,15 +59,19 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats])
 
   // ---------------------------------------------------------------- géométries
+  // zones « vide » (trémie de la mezzanine…) : trous dans la dalle, on voit l'étage du dessous
+  const voids = useMemo(() => zones.filter((z) => z.category === 'vide' && z.polygon && z.polygon.length >= 3), [zones])
   const slabs = useMemo(
     () =>
       geom.footprints.map((fp) => {
-        const g = new THREE.ExtrudeGeometry(shapeFrom(fp), { depth: SLAB, bevelEnabled: false })
+        const shape = shapeFrom(fp)
+        voids.filter((z) => inside([z.x, z.y], fp)).forEach((z) => shape.holes.push(shapeFrom(z.polygon!)))
+        const g = new THREE.ExtrudeGeometry(shape, { depth: SLAB, bevelEnabled: false })
         return planUV(g)
       }),
-    [geom],
+    [geom, voids],
   )
-  const rooms = useMemo(() => zones.filter((z) => z.polygon && z.polygon.length >= 3), [zones])
+  const rooms = useMemo(() => zones.filter((z) => z.polygon && z.polygon.length >= 3 && z.category !== 'vide'), [zones])
   // un local dessiné dans un autre (atelier privé dans « Ateliers ») passe au-dessus, pour le voir et le cliquer
   const depth = useMemo(() => {
     const up = parents(zones)
@@ -81,7 +86,12 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   }, [zones])
   const innerWalls = useMemo(() => (inner.length ? wallsGeometry(inner.map((w) => w.points), 1.1, 0.12, false) : null), [inner])
   const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
-  const roomGeoms = useMemo(() => new Map(rooms.map((z) => [z.id, new THREE.ShapeGeometry(shapeFrom(z.polygon!))])), [rooms])
+  const roomGeoms = useMemo(() => new Map(rooms.map((z) => {
+    // un local qui contient un vide (la mezzanine autour de sa trémie) est percé lui aussi
+    const shape = shapeFrom(z.polygon!)
+    voids.filter((v) => inside([v.x, v.y], z.polygon!)).forEach((v) => shape.holes.push(shapeFrom(v.polygon!)))
+    return [z.id, new THREE.ShapeGeometry(shape)]
+  })), [rooms, voids])
   const rings = useMemo(() => geom.footprints.map((fp) => fp.map(toWorld)), [geom])
   useEffect(
     () => () => {
@@ -209,32 +219,46 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
           </group>
         )
       })}
-      {zones.filter((z) => z.category === 'secours').map((z) => {
+      {zones.filter((z) => ICON_MARKERS[z.category]).map((z) => {
         const [x, zz] = toWorld([z.x, z.y])
+        const m = ICON_MARKERS[z.category]!
+        const c = CATEGORY[z.category].color
         return (
-          <group key={`aid-${z.id}`} position={[x, 0, zz]}>
+          <group key={`mk-${z.id}`} position={[x, 0, zz]}>
             <mesh position-y={1.7} castShadow>
               <boxGeometry args={[0.6, 0.6, 0.08]} />
               <meshStandardMaterial color="#ffffff" transparent opacity={opacity} />
             </mesh>
-            <mesh position={[0, 1.7, 0.05]}>
-              <boxGeometry args={[0.44, 0.14, 0.02]} />
-              <meshStandardMaterial color="#00945e" emissive="#00945e" emissiveIntensity={0.5} transparent opacity={opacity} />
-            </mesh>
-            <mesh position={[0, 1.7, 0.05]}>
-              <boxGeometry args={[0.14, 0.44, 0.02]} />
-              <meshStandardMaterial color="#00945e" emissive="#00945e" emissiveIntensity={0.5} transparent opacity={opacity} />
-            </mesh>
+            {z.category === 'secours' ? (
+              <>
+                <mesh position={[0, 1.7, 0.05]}>
+                  <boxGeometry args={[0.44, 0.14, 0.02]} />
+                  <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.5} transparent opacity={opacity} />
+                </mesh>
+                <mesh position={[0, 1.7, 0.05]}>
+                  <boxGeometry args={[0.14, 0.44, 0.02]} />
+                  <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.5} transparent opacity={opacity} />
+                </mesh>
+              </>
+            ) : (
+              <mesh position={[0, 1.7, 0.05]}>
+                <boxGeometry args={[0.44, 0.44, 0.02]} />
+                <meshStandardMaterial color={c} emissive={c} emissiveIntensity={0.4} transparent opacity={opacity} />
+              </mesh>
+            )}
             {state !== 'hidden' && !stacked && opacity > 0.5 && (
               <Html position={[0, 2.25, 0]} center zIndexRange={[55, 0]}>
-                <button className="first-aid-sign" onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label} aria-label={z.label}><b>✚</b><span>PREMIERS SOINS</span></button>
+                <button className={`icon-sign${m.solid ? ' icon-sign-solid' : ''}`} style={{ ['--c' as string]: c }}
+                  onClick={(e) => { e.stopPropagation(); if (interactive) onSelect(z) }} title={z.label} aria-label={z.label}>
+                  <b>{m.icon}</b><span>{m.text}</span>
+                </button>
               </Html>
             )}
           </group>
         )
       })}
       {interactive &&
-        zones.filter((z) => z.category !== 'sortie' && z.category !== 'secours').map((z) => {
+        zones.filter((z) => !POINT_CATEGORIES.includes(z.category) && z.category !== 'vide').map((z) => {
           const [x, zz] = toWorld([z.x, z.y])
           const big = z.polygon ? polygonArea(z.polygon) > 55 : false
           const active = z.id === hovered || z.id === selectedId

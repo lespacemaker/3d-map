@@ -1,4 +1,4 @@
-export type ZoneCategory = 'atelier' | 'prive' | 'commun' | 'bureau' | 'corridor' | 'escalier' | 'sortie' | 'secours' | 'service'
+export type ZoneCategory = 'atelier' | 'prive' | 'commun' | 'bureau' | 'corridor' | 'escalier' | 'sortie' | 'secours' | 'toilettes' | 'conciergerie' | 'vide' | 'service'
 
 export interface Floor {
   id: string

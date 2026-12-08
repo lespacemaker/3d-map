@@ -333,13 +333,13 @@ grant execute on function public.invite_admin(text) to authenticated;
 -- Catégorie « Ateliers privés » : les ateliers loués et les zones qui les regroupent. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'toilettes', 'conciergerie', 'vide', 'service'));
 
 
 -- Corridors et escaliers : deux nouvelles catégories de locaux, dessinables dans l'éditeur. Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'toilettes', 'conciergerie', 'vide', 'service'));
 
 
 -- Réglages d'un escalier (monte ou descend, sens, orientation des marches). Relançable.
@@ -366,7 +366,7 @@ grant select, update, delete on public.feedback to authenticated;
 -- Sorties de secours : nouvelle catégorie de local (petit carré placé sur la porte). Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'toilettes', 'conciergerie', 'vide', 'service'));
 
 -- Connexion Authentik (OIDC). Relançable.
 -- 1) Seules les personnes invitées (admin ou gérant d'atelier) peuvent créer un compte, par Authentik comme par mot de passe.
@@ -409,11 +409,16 @@ grant execute on function public.account_logins() to authenticated;
 -- Premiers soins : nouvelle catégorie de repère (petit carré, croix verte sur la carte). Relançable.
 alter table public.zones drop constraint if exists zones_category_check;
 alter table public.zones add constraint zones_category_check
-  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'service'));
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'toilettes', 'conciergerie', 'vide', 'service'));
 
 -- Murs extérieurs du bâtiment modifiables dans l'éditeur : un mur « contour » est un contour fermé de dalle.
 -- Tant qu'un contour n'a pas été modifié, la carte utilise le relevé intégré au code. Relançable.
 alter table public.walls add column if not exists contour boolean not null default false;
+
+-- Nouveaux types : « vide » (ouverture dans le plancher, ex. mezzanine), repères Toilettes et Conciergerie. Relançable.
+alter table public.zones drop constraint if exists zones_category_check;
+alter table public.zones add constraint zones_category_check
+  check (category in ('atelier', 'prive', 'commun', 'bureau', 'corridor', 'escalier', 'sortie', 'secours', 'toilettes', 'conciergerie', 'vide', 'service'));
 
 
 -- ---------------------------------------------------------------- Données de départ
