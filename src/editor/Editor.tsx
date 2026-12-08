@@ -335,8 +335,8 @@ export default function Editor({ data, original, onExit }: Props) {
 
       <div className="ed-body">
         <aside className="ed-tools" aria-label="Outils">
-          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E'], ['exit', '🚪', 'Sortie de secours', 'X'], ['firstaid', '✚', 'Premiers soins', 'P'], ['toilets', '🚻', 'Toilettes', 'T'], ['janitor', '🧹', 'Conciergerie', 'K'], ['void', '◌', 'Vide', 'O']] as const).map(([t, icon, name, key]) => (
-            <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)} title={`${name} (${key})`}>
+          {([['select', '🖐', 'Choisir', 'V'], ['wall', '▬', 'Mur', 'M'], ['zone', '⬠', 'Local', 'L'], ['corridor', '⇄', 'Corridor', 'C'], ['stairs', '▤', 'Escalier', 'E'], ['exit', '🚪', 'Sortie de secours', 'X'], ['firstaid', '✚', 'Premiers soins', 'P'], ['toilets', '🚻', 'Toilettes', 'T'], ['janitor', '🧹', 'Concier.', 'K'], ['void', '◌', 'Vide', 'O']] as const).map(([t, icon, name, key]) => (
+            <button key={t} aria-pressed={tool === t} onClick={() => setTool(t)} title={`${t === 'janitor' ? 'Conciergerie' : name} (${key})`}>
               <span className="ed-icon">{icon}</span>{name}
             </button>
           ))}
