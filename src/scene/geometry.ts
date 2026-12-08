@@ -1,3 +1,4 @@
+import polygonClipping from 'polygon-clipping'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FRAME_D, FRAME_W, toWorld, type Pt } from '../data/building'
@@ -11,6 +12,25 @@ export function shapeFrom(pts: Pt[]) {
     else s.moveTo(x, -z)
   })
   return s
+}
+
+/**
+ * Contour moins des zones « vide » (trémies) : renvoie les morceaux restants, avec leurs trous.
+ * Gère les vides qui débordent sur plusieurs locaux ou sur le bord du bâtiment.
+ */
+export function shapesMinus(pts: Pt[], voids: Pt[][]): THREE.Shape[] {
+  if (!voids.length) return [shapeFrom(pts)]
+  try {
+    const ring = (r: Pt[]) => r.map(([x, y]) => [x, y] as [number, number])
+    const res = polygonClipping.difference([ring(pts)], ...voids.map((v) => [ring(v)]))
+    return res.map(([outer, ...holes]) => {
+      const s = shapeFrom(outer.slice(0, -1) as Pt[])
+      holes.forEach((h) => s.holes.push(shapeFrom(h.slice(0, -1) as Pt[])))
+      return s
+    })
+  } catch {
+    return [shapeFrom(pts)]
+  }
 }
 
 /** Shape en coordonnées monde déjà converties (x, z). */

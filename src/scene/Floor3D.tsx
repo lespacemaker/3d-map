@@ -5,9 +5,8 @@ import * as THREE from 'three'
 import type { Floor, Wall, Zone } from '../types'
 import { FLOOR_GEOMETRY, footprintsOf, toWorld, type FloorGeometry } from '../data/building'
 import { CATEGORY, ICON_MARKERS, POINT_CATEGORIES } from '../theme'
-import { inside } from '../lib/nesting'
 import { createPlanMaterial } from './planMaterial'
-import { planUV, polygonArea, shapeFrom, wallsGeometry } from './geometry'
+import { planUV, polygonArea, shapeFrom, shapesMinus, wallsGeometry } from './geometry'
 import Garland from './Garland'
 import { parents } from '../lib/nesting'
 import Stairs from './Stairs'
@@ -64,9 +63,7 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   const slabs = useMemo(
     () =>
       geom.footprints.map((fp) => {
-        const shape = shapeFrom(fp)
-        voids.filter((z) => inside([z.x, z.y], fp)).forEach((z) => shape.holes.push(shapeFrom(z.polygon!)))
-        const g = new THREE.ExtrudeGeometry(shape, { depth: SLAB, bevelEnabled: false })
+        const g = new THREE.ExtrudeGeometry(shapesMinus(fp, voids.map((v) => v.polygon!)), { depth: SLAB, bevelEnabled: false })
         return planUV(g)
       }),
     [geom, voids],
@@ -87,10 +84,8 @@ export default function Floor3D({ floor, zones, labelled, walls, showWalls, y, s
   const innerWalls = useMemo(() => (inner.length ? wallsGeometry(inner.map((w) => w.points), 1.1, 0.12, false) : null), [inner])
   const outerWalls = useMemo(() => wallsGeometry(geom.footprints, 1.5, 0.3), [geom])
   const roomGeoms = useMemo(() => new Map(rooms.map((z) => {
-    // un local qui contient un vide (la mezzanine autour de sa trémie) est percé lui aussi
-    const shape = shapeFrom(z.polygon!)
-    voids.filter((v) => inside([v.x, v.y], z.polygon!)).forEach((v) => shape.holes.push(shapeFrom(v.polygon!)))
-    return [z.id, new THREE.ShapeGeometry(shape)]
+    // les locaux sont percés là où un vide les recouvre (même en partie)
+    return [z.id, new THREE.ShapeGeometry(shapesMinus(z.polygon!, voids.map((v) => v.polygon!)))]
   })), [rooms, voids])
   const rings = useMemo(() => geom.footprints.map((fp) => fp.map(toWorld)), [geom])
   useEffect(
